@@ -15,7 +15,8 @@ A full-stack application with Angular frontend and Go microservices backend.
 ├── deploy/                    # Deployment configurations
 │   ├── docker-compose.yml       # Local / development
 │   ├── docker-compose.prod.yml  # Production
-│   └── docker-compose.test.yml  # Testing
+│   ├── docker-compose.test.yml  # Testing
+│   └── k8s/                     # Kubernetes Kustomize deployment
 └── deploy.sh                  # Production deploy helper (uses .env + prod compose)
 ```
 
@@ -129,6 +130,10 @@ Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL
    # or
    docker compose -f deploy/docker-compose.prod.yml --env-file .env down
    ```
+
+### Kubernetes deployment
+
+Kubernetes is a separate deployment path; keep using `deploy/docker-compose.yml` for local development. The Kustomize manifests use managed MongoDB and Kafka for the cluster deployment. See [deploy/k8s/README.md](deploy/k8s/README.md) for registry image configuration, Secrets, Ingress/TLS, and apply commands.
 
 ### Testing environment
 

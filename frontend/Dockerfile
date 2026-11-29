@@ -27,19 +27,18 @@ COPY --from=builder /app/dist/frontend/browser /usr/share/nginx/html
 # Copy nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Create a non-root user
-RUN adduser -D -g '' nginxuser && \
-    chown -R nginxuser:nginxuser /var/cache/nginx && \
-    chown -R nginxuser:nginxuser /var/log/nginx && \
-    chown -R nginxuser:nginxuser /etc/nginx/conf.d && \
+# Make runtime paths writable by the non-root Nginx user (UID 101).
+RUN chown -R 101:101 /var/cache/nginx && \
+    chown -R 101:101 /var/log/nginx && \
+    chown -R 101:101 /etc/nginx/conf.d && \
     touch /var/run/nginx.pid && \
-    chown -R nginxuser:nginxuser /var/run/nginx.pid
+    chown 101:101 /var/run/nginx.pid
 
 # Switch to non-root user
-USER nginxuser
+USER 101:101
 
 # Expose port
-EXPOSE 80
+EXPOSE 8080
 
 # Start nginx
 CMD ["nginx", "-g", "daemon off;"] 

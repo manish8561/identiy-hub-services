@@ -211,7 +211,7 @@ services:
     container_name: frontend
     restart: unless-stopped
     ports:
-      - "8085:80"
+      - "8085:8080"
     depends_on:
       - api-gateway
     networks:

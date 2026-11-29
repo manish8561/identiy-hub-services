@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: identity-hub-config
+data:
+  ALLOWED_ORIGINS: "https://identity.example.com"
+  FRONTEND_URL: "https://identity.example.com"
+  COOKIE_SECURE: "true"
+  COOKIE_SAME_SITE: "None"
+  COOKIE_MAX_AGE: "86400"
+  LOG_LEVEL: "1"
+  GIN_MODE: "release"
+  SMTP_HOST: ""
+  SMTP_PORT: "587"
+  EMAIL_FROM: ""
+  KAFKA_BROKERS: "replace-with-managed-kafka-bootstrap:9092"
+  KAFKA_TOPIC_USER_CREATED: "user.created.v1"
+  KAFKA_TOPIC_USER_UPDATED: "user.updated.v1"
+  KAFKA_TOPIC_USER_DELETED: "user.deleted.v1"
+  KAFKA_DLQ_TOPIC: "user.events.user-service.dlq"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector-config
+data:
+  config.yml: |
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+    processors:
+      batch:
+        timeout: 5s
+    exporters:
+      debug:
+        verbosity: basic
+    service:
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [debug]

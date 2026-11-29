@@ -16,17 +16,21 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o auth-service ./cmd/auth-service
 
 # Final stage
-FROM alpine:latest
+FROM alpine:3.22
 
-RUN apk upgrade --no-cache && apk add --no-cache ca-certificates curl
+RUN apk add --no-cache ca-certificates curl \
+    && addgroup -S -g 10001 app \
+    && adduser -S -D -H -u 10001 -G app app
 
-WORKDIR /root/
+WORKDIR /app
 
 # Copy the binary from builder stage
-COPY --from=builder /app/auth-service .
+COPY --from=builder --chown=10001:10001 /app/auth-service .
 
 # Expose port
 EXPOSE 8081
+
+USER 10001:10001
 
 # Run the application
 CMD ["./auth-service"] 
