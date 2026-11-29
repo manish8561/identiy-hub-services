@@ -18,7 +18,8 @@ RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o user-service ./cm
 # Final stage
 FROM alpine:3.22
 
-RUN apk add --no-cache ca-certificates curl \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates curl \
     && addgroup -S -g 10001 app \
     && adduser -S -D -H -u 10001 -G app app
 
