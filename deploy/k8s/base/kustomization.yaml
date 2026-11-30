@@ -7,6 +7,10 @@ resources:
   - namespace.yaml
   - config.yaml
   - api-gateway-config.yaml
-  - services.yaml
-  - deployments.yaml
+  - auth-service.yaml
+  - user-service.yaml
+  - notification-service.yaml
+  - api-gateway.yaml
+  - frontend.yaml
+  - otel-collector.yaml
   - ingress.yaml

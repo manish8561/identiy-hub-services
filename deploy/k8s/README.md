@@ -6,7 +6,7 @@ The Kubernetes manifests are a separate deployment path. Keep using the root `de
 
 The Kustomize base is in `deploy/k8s/base`. Before deploying:
 
-1. Build and push the five application images to a registry reachable by the cluster. Replace the `ghcr.io/your-org/...` image references in `base/deployments.yaml` with your registry and immutable image tags.
+1. Build and push the five application images to a registry reachable by the cluster. Replace the `ghcr.io/your-org/...` image references in the individual backend and frontend YAML files with your registry and immutable image tags.
 2. Update the frontend origin, `FRONTEND_URL`, and `ALLOWED_ORIGINS` in `base/config.yaml`; set `KAFKA_BROKERS` to the managed Kafka bootstrap address.
 3. Configure the Ingress host in `base/ingress.yaml` and set `spec.ingressClassName` for the controller installed in your cluster.
 4. Create `identity-hub-secrets` in the `identity-hub` namespace. Keep the secret out of source control. Configure Kubernetes Secret encryption at rest or use your organization’s external secret manager.
@@ -26,7 +26,7 @@ docker build -t "$REGISTRY/identity-hub-frontend:$TAG" frontend
 docker push "$REGISTRY/identity-hub-frontend:$TAG"
 ```
 
-Update the five image references to those same registry paths and version tags before applying. For a private registry, also configure an `imagePullSecret` on the application pods.
+Update the five image references in `base/auth-service.yaml`, `base/user-service.yaml`, `base/notification-service.yaml`, `base/api-gateway.yaml`, and `base/frontend.yaml` to those same registry paths and version tags before applying. Each backend YAML contains both its Deployment and Service. For a private registry, also configure an `imagePullSecret` on the application pods.
 
 For example, after exporting the values from a secure source in your shell:
 
