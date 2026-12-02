@@ -44,6 +44,20 @@ type UserEventPublisher interface {
 	PublishUserCreated(ctx context.Context, event models.UserEvent) error
 	PublishUserUpdated(ctx context.Context, event models.UserEvent) error
 	PublishUserDeleted(ctx context.Context, event models.UserEvent) error
+	PublishAccountNotification(ctx context.Context, event models.AccountNotificationEvent) error
+}
+
+type AccountNotificationPublishError struct {
+	EventType string
+	Err       error
+}
+
+func (e *AccountNotificationPublishError) Error() string {
+	return fmt.Sprintf("account notification %q could not be published: %v", e.EventType, e.Err)
+}
+
+func (e *AccountNotificationPublishError) Unwrap() error {
+	return e.Err
 }
 
 // NewAuthService creates a new AuthService with the provided dependencies
@@ -129,7 +143,7 @@ func (s *AuthService) Login(email, plainPassword string) (*models.LoginResponse,
 
 // ChangePassword verifies the active session and current password before replacing
 // the stored password. Other active sessions are revoked while this session remains valid.
-func (s *AuthService) ChangePassword(tokenString, currentPassword, newPassword string) error {
+func (s *AuthService) ChangePassword(tokenString, currentPassword, newPassword string, identifiers ...string) error {
 	if len([]byte(newPassword)) > 72 {
 		return ErrPasswordTooLong
 	}
@@ -184,7 +198,7 @@ func (s *AuthService) ChangePassword(tokenString, currentPassword, newPassword s
 		return &SessionStoreError{Operation: "revoke other sessions after password change", Err: err}
 	}
 
-	return nil
+	return s.publishAccountNotification(ctx, claims.UserID, models.EventTypeAccountPasswordChanged, "", identifiers...)
 }
 
 // Register creates a new user account with the provided registration details.

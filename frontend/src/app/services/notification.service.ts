@@ -26,6 +26,21 @@ export interface NotificationHistory {
   size: number;
 }
 
+export interface InAppNotification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+  readAt?: string;
+}
+
+export interface InAppNotificationList {
+  items: InAppNotification[];
+  unreadCount: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
   private readonly apiUrl = `${environment.apiUrl}/notifications`;
@@ -53,5 +68,35 @@ export class NotificationService {
       ...this.httpOptions,
       params: { page: page.toString(), size: size.toString() },
     });
+  }
+
+  getInAppNotifications(size = 5): Observable<InAppNotificationList> {
+    return this.http.get<InAppNotificationList>(`${this.apiUrl}/in-app`, {
+      ...this.httpOptions,
+      params: { size: size.toString() },
+    });
+  }
+
+  getUnreadCount(): Observable<{ unreadCount: number }> {
+    return this.http.get<{ unreadCount: number }>(
+      `${this.apiUrl}/in-app/unread-count`,
+      this.httpOptions,
+    );
+  }
+
+  markInAppNotificationRead(id: string): Observable<{ status: string }> {
+    return this.http.patch<{ status: string }>(
+      `${this.apiUrl}/in-app/${encodeURIComponent(id)}/read`,
+      {},
+      this.httpOptions,
+    );
+  }
+
+  markAllInAppNotificationsRead(): Observable<{ updated: number }> {
+    return this.http.put<{ updated: number }>(
+      `${this.apiUrl}/in-app/read-all`,
+      {},
+      this.httpOptions,
+    );
   }
 }

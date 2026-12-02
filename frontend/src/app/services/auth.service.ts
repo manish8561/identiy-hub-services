@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { BehaviorSubject, Observable, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { catchError, map, tap } from 'rxjs/operators';
 
@@ -76,6 +76,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export class AuthService {
   private apiUrl = environment.apiUrl;
   private authenticated = false;
+  private readonly authenticationState = new BehaviorSubject(false);
+  readonly authenticationState$ = this.authenticationState.asObservable();
   private userId: string | null = null;
   private cachedProfile: any = null;
   private cachedAuthCheck: boolean | null = null;
@@ -225,6 +227,7 @@ export class AuthService {
           const ok = response.status === 'success' && !!response.user_id;
           this.authenticated = ok;
           this.userId = ok ? (response.user_id ?? null) : null;
+          this.authenticationState.next(ok);
           this.cachedAuthCheck = ok;
           this.authCheckTimestamp = now;
           return ok;
@@ -268,6 +271,7 @@ export class AuthService {
 
   clearSession(): void {
     this.authenticated = false;
+    this.authenticationState.next(false);
     this.userId = null;
     this.cachedProfile = null;
     this.cachedAuthCheck = null;
@@ -285,6 +289,7 @@ export class AuthService {
   private setAuthenticated(response: AuthResponse): void {
     if (response.status === 'success') {
       this.authenticated = true;
+      this.authenticationState.next(true);
       this.userId = response.user_id ?? null;
       this.cachedProfile = null;
       this.cachedAuthCheck = null;

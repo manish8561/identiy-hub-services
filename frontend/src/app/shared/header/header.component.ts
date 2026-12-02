@@ -1,7 +1,12 @@
-import { Component, HostListener, OnInit } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { CommonModule } from '@angular/common';
+import { NotificationService, InAppNotification } from '../../services/notification.service';
+import { HttpErrorResponse } from '@angular/common/http';
+import { EMPTY, Subscription, interval } from 'rxjs';
+import { catchError, startWith, switchMap } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-header',
@@ -9,20 +14,109 @@ import { CommonModule } from '@angular/common';
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss',
 })
-export class HeaderComponent implements OnInit {
+export class HeaderComponent implements OnInit, OnDestroy {
   isDropdownOpen = false;
+  isNotificationsOpen = false;
+  isAuthenticated = false;
   profile: { name?: string } | null = null;
+  notifications: InAppNotification[] = [];
+  unreadCount = 0;
+  notificationError = '';
+  private pollingSubscription: Subscription | null = null;
 
   constructor(
     private router: Router,
     private authService: AuthService,
+    private notificationService: NotificationService,
+    private destroyRef: DestroyRef,
   ) {}
 
   ngOnInit(): void {
-    this.authService.checkAuth().subscribe((isLoggedIn) => {
-      if (!isLoggedIn) {
-        return;
-      }
+    this.authService.authenticationState$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((isLoggedIn) => {
+        this.isAuthenticated = isLoggedIn;
+        if (isLoggedIn) {
+          this.startPolling();
+        } else {
+          this.stopPolling();
+        }
+      });
+    this.authService.checkAuth().subscribe();
+  }
+
+  ngOnDestroy(): void {
+    this.stopPolling();
+  }
+
+  private startPolling(): void {
+    if (this.pollingSubscription) {
+      return;
+    }
+    this.pollingSubscription = interval(30_000)
+      .pipe(
+        startWith(0),
+        switchMap(() =>
+          this.notificationService.getInAppNotifications(5).pipe(
+            catchError((error: unknown) => {
+              this.notificationError = 'Could not load notifications.';
+              if (error instanceof HttpErrorResponse && error.status === 401) {
+                this.authService.clearSession();
+              }
+              return EMPTY;
+            }),
+          ),
+        ),
+      )
+      .subscribe((response) => {
+        this.notifications = response.items;
+        this.unreadCount = response.unreadCount;
+        this.notificationError = '';
+      });
+  }
+
+  private stopPolling(): void {
+    this.pollingSubscription?.unsubscribe();
+    this.pollingSubscription = null;
+    this.notifications = [];
+    this.unreadCount = 0;
+    this.notificationError = '';
+    this.isNotificationsOpen = false;
+  }
+
+  toggleNotifications(): void {
+    this.isNotificationsOpen = !this.isNotificationsOpen;
+    this.isDropdownOpen = false;
+  }
+
+  markAsRead(notification: InAppNotification): void {
+    if (notification.isRead) {
+      return;
+    }
+    this.notificationService.markInAppNotificationRead(notification.id).subscribe({
+      next: () => {
+        this.notifications = this.notifications.map((item) =>
+          item.id === notification.id ? { ...item, isRead: true } : item,
+        );
+        this.unreadCount = Math.max(0, this.unreadCount - 1);
+        this.notificationError = '';
+      },
+      error: () => {
+        this.notificationError = 'Could not mark this notification as read.';
+      },
+    });
+  }
+
+  markAllAsRead(): void {
+    this.notificationService.markAllInAppNotificationsRead().subscribe({
+      next: () => {
+        this.notifications = this.notifications.map((item) => ({ ...item, isRead: true }));
+        this.unreadCount = 0;
+        this.notificationError = '';
+      },
+      error: () => {
+        this.notificationError = 'Could not mark notifications as read.';
+      },
     });
   }
 
@@ -31,6 +125,9 @@ export class HeaderComponent implements OnInit {
     const target = event.target as HTMLElement;
     if (!target.closest('.profile-dropdown')) {
       this.isDropdownOpen = false;
+    }
+    if (!target.closest('.notification-dropdown')) {
+      this.isNotificationsOpen = false;
     }
   }
 
@@ -68,10 +165,12 @@ export class HeaderComponent implements OnInit {
     this.authService.logout().subscribe({
       next: () => {
         this.isDropdownOpen = false;
+        this.isNotificationsOpen = false;
         this.router.navigate(['/login']);
       },
       error: () => {
         this.isDropdownOpen = false;
+        this.isNotificationsOpen = false;
         this.router.navigate(['/login']);
       },
     });

@@ -45,13 +45,19 @@ func TestVerifyEmailConsumesTokenAndPublishesUpdatedProfile(t *testing.T) {
 				event.EventType == models.EventTypeUserUpdated &&
 				event.EmailVerified != nil && *event.EmailVerified
 		})).Return(nil).Once()
+		publisher.On("PublishAccountNotification", mock.Anything, mock.MatchedBy(func(event models.AccountNotificationEvent) bool {
+			return event.UserID == "user-verify" &&
+				event.EventType == models.EventTypeAccountEmailVerified &&
+				event.TraceID == "trace-test" &&
+				event.CorrelationID == "correlation-test"
+		})).Return(nil).Once()
 		authService := services.NewAuthService(
 			config.NewMongoDBConfigFromDatabase(mt.DB),
 			nil,
 			publisher,
 		)
 
-		require.NoError(t, authService.VerifyEmail(rawToken))
+		require.NoError(t, authService.VerifyEmail(rawToken, "trace-test", "correlation-test"))
 		publisher.AssertExpectations(t)
 	})
 }
@@ -90,14 +96,19 @@ func TestResetPasswordRevokesAllSessions(t *testing.T) {
 		require.NoError(t, sessions.Create(context.Background(), models.UserSession{
 			ID: "session-reset", UserID: "user-reset", ExpiresAt: time.Now().Add(time.Hour),
 		}))
+		publisher := new(MockKafkaPublisher)
+		publisher.On("PublishAccountNotification", mock.Anything, mock.MatchedBy(func(event models.AccountNotificationEvent) bool {
+			return event.UserID == "user-reset" && event.EventType == models.EventTypeAccountPasswordReset
+		})).Return(nil).Once()
 		authService := services.NewAuthServiceWithSessionStore(
 			config.NewMongoDBConfigFromDatabase(mt.DB),
 			nil,
-			nil,
+			publisher,
 			sessions,
 		)
 
 		require.NoError(t, authService.ResetPassword(rawToken, "new-password"))
+		publisher.AssertExpectations(t)
 		active, err := sessions.IsActive(context.Background(), "session-reset", "user-reset", time.Now())
 		require.NoError(t, err)
 		require.False(t, active)
@@ -125,6 +136,9 @@ func TestAdminCanPromoteCustomerAndPublishRoleChange(t *testing.T) {
 		publisher := new(MockKafkaPublisher)
 		publisher.On("PublishUserUpdated", mock.Anything, mock.MatchedBy(func(event models.UserEvent) bool {
 			return event.UserID == "customer-1" && event.Role == "admin"
+		})).Return(nil).Once()
+		publisher.On("PublishAccountNotification", mock.Anything, mock.MatchedBy(func(event models.AccountNotificationEvent) bool {
+			return event.UserID == "customer-1" && event.EventType == models.EventTypeAccountRoleChanged
 		})).Return(nil).Once()
 		authService := services.NewAuthServiceWithSessionStore(
 			config.NewMongoDBConfigFromDatabase(mt.DB),

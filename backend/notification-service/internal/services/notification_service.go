@@ -11,6 +11,8 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
+var ErrInAppNotificationNotFound = errors.New("in-app notification not found")
+
 type NotificationService struct {
 	repository Repository
 	email      EmailSender
@@ -46,10 +48,55 @@ func (s *NotificationService) History(ctx context.Context, userID string, page, 
 	return &models.HistoryResponse{Items: items, Total: total, Page: page, Size: size}, nil
 }
 
+func (s *NotificationService) InAppNotifications(ctx context.Context, userID string, size int) (*models.InAppListResponse, error) {
+	if size < 1 || size > 20 {
+		size = 5
+	}
+	items, err := s.repository.ListInAppNotifications(ctx, userID, size)
+	if err != nil {
+		return nil, err
+	}
+	unreadCount, err := s.repository.CountUnreadInAppNotifications(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return &models.InAppListResponse{Items: items, UnreadCount: unreadCount}, nil
+}
+
+func (s *NotificationService) UnreadInAppCount(ctx context.Context, userID string) (int64, error) {
+	return s.repository.CountUnreadInAppNotifications(ctx, userID)
+}
+
+func (s *NotificationService) MarkInAppRead(ctx context.Context, userID, id string) error {
+	found, err := s.repository.MarkInAppNotificationRead(ctx, userID, id, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	if !found {
+		return ErrInAppNotificationNotFound
+	}
+	return nil
+}
+
+func (s *NotificationService) MarkAllInAppRead(ctx context.Context, userID string) (int64, error) {
+	return s.repository.MarkAllInAppNotificationsRead(ctx, userID, time.Now().UTC())
+}
+
+func (s *NotificationService) DeleteExpiredInApp(ctx context.Context, cutoff time.Time) (int64, error) {
+	return s.repository.DeleteExpiredInAppNotifications(ctx, cutoff)
+}
+
 func (s *NotificationService) HandleUserCreated(ctx context.Context, event models.UserEvent) error {
 	event.EventType = strings.TrimSpace(event.EventType)
 	if event.EventType != "user.created.v1" || event.EventID == "" || event.UserID == "" || event.Email == "" {
 		return errors.New("invalid user-created event")
+	}
+	message := "Your account has been created. Verify your email address to get started."
+	if strings.TrimSpace(event.Name) != "" {
+		message = "Welcome, " + strings.TrimSpace(event.Name) + ". Verify your email address to get started."
+	}
+	if err := s.createInAppNotification(ctx, event.EventID, event.EventType, event.UserID, "Welcome", message, event.Timestamp); err != nil {
+		return err
 	}
 	preference, err := s.repository.GetPreference(ctx, event.UserID)
 	if err != nil {
@@ -63,6 +110,64 @@ func (s *NotificationService) HandleUserCreated(ctx context.Context, event model
 		return s.repository.UpdateRecord(ctx, event.EventID, "skipped", "")
 	}
 	return s.deliverWelcome(ctx, event)
+}
+
+func (s *NotificationService) HandleAccountNotification(ctx context.Context, event models.AccountNotificationEvent) error {
+	event.EventID = strings.TrimSpace(event.EventID)
+	event.EventType = strings.TrimSpace(event.EventType)
+	event.UserID = strings.TrimSpace(event.UserID)
+	if event.EventID == "" || event.UserID == "" {
+		return errors.New("invalid account notification event")
+	}
+
+	title, message, err := accountNotificationContent(event)
+	if err != nil {
+		return err
+	}
+	return s.createInAppNotification(ctx, event.EventID, event.EventType, event.UserID, title, message, event.Timestamp)
+}
+
+func accountNotificationContent(event models.AccountNotificationEvent) (string, string, error) {
+	switch event.EventType {
+	case "account.email_verified.v1":
+		return "Email verified", "Your email address has been verified.", nil
+	case "account.password_changed.v1":
+		return "Password changed", "Your password was changed. Other active sessions were signed out.", nil
+	case "account.password_reset.v1":
+		return "Password reset", "Your password was reset. All active sessions were signed out.", nil
+	case "account.profile_updated.v1":
+		return "Profile updated", "Your account profile was updated.", nil
+	case "account.email_changed.v1":
+		return "Email address changed", "Your email address was changed. Verify it before signing in. Other active sessions were signed out.", nil
+	case "account.role_changed.v1":
+		return "Account permissions updated", "Your account permissions were changed. Active sessions were signed out.", nil
+	case "account.status_changed.v1":
+		if event.Status == "" {
+			return "", "", errors.New("account status notification is missing the new status")
+		}
+		if event.Status == "suspended" {
+			return "Account status updated", "Your account status changed to suspended. Active sessions were signed out.", nil
+		}
+		return "Account status updated", "Your account status changed to " + event.Status + ".", nil
+	default:
+		return "", "", errors.New("unsupported account notification event type")
+	}
+}
+
+func (s *NotificationService) createInAppNotification(
+	ctx context.Context,
+	eventID, eventType, userID, title, message string,
+	timestamp time.Time,
+) error {
+	createdAt := timestamp.UTC()
+	if timestamp.IsZero() {
+		createdAt = time.Now().UTC()
+	}
+	_, err := s.repository.CreateInAppNotification(ctx, models.InAppNotification{
+		ID: primitive.NewObjectID().Hex(), EventID: eventID, UserID: userID,
+		Type: eventType, Title: title, Message: message, CreatedAt: createdAt,
+	})
+	return err
 }
 
 func (s *NotificationService) ensureRecord(ctx context.Context, event models.UserEvent) (models.Record, bool, error) {

@@ -32,6 +32,11 @@ func (m *MockKafkaPublisher) PublishUserDeleted(ctx context.Context, event model
 	return args.Error(0)
 }
 
+func (m *MockKafkaPublisher) PublishAccountNotification(ctx context.Context, event models.AccountNotificationEvent) error {
+	args := m.Called(ctx, event)
+	return args.Error(0)
+}
+
 func (m *MockKafkaPublisher) Close() error {
 	args := m.Called()
 	return args.Error(0)

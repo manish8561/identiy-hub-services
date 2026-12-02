@@ -66,3 +66,6 @@ func (p *pendingEventPublisher) PublishUserCreated(context.Context, models.UserE
 
 func (*pendingEventPublisher) PublishUserUpdated(context.Context, models.UserEvent) error { return nil }
 func (*pendingEventPublisher) PublishUserDeleted(context.Context, models.UserEvent) error { return nil }
+func (*pendingEventPublisher) PublishAccountNotification(context.Context, models.AccountNotificationEvent) error {
+	return nil
+}

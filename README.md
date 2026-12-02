@@ -210,6 +210,10 @@ The API documentation is organized by service:
 - `GET /api/notifications/preferences` - Read the signed-in user's email notification preference
 - `PUT /api/notifications/preferences` - Update the signed-in user's email notification preference
 - `GET /api/notifications/history?page=1&size=20` - Paginate the signed-in user's delivery history
+- `GET /api/notifications/in-app?size=5` - List recent in-app notifications and unread count
+- `GET /api/notifications/in-app/unread-count` - Get the unread count
+- `PATCH /api/notifications/in-app/:id/read` - Mark one notification as read
+- `PUT /api/notifications/in-app/read-all` - Mark all notifications as read
 
 ### Account lifecycle
 
@@ -261,8 +265,9 @@ Verification and password-reset email delivery requires SMTP configuration. Set 
    - Authentication and protected routes
 
 5. **Notification Service** (Port 8083)
-   - Notification preferences and delivery history
-   - Kafka consumer for `user.created.v1`
+   - Email preferences and delivery history, plus an in-app notification inbox
+   - Kafka consumers for `user.created.v1` and account events on `account.notifications.v1`
+   - Six-month scheduled cleanup for in-app notifications
    - SMTP welcome-email delivery
    - Per-IP rate limiting and authenticated access
 
@@ -271,7 +276,7 @@ Verification and password-reset email delivery requires SMTP configuration. Set 
 - **MongoDB**: Database-per-service model
 - **Auth data**: `auth_db.auth_users` and `auth_db.user_sessions` (owned by auth-service)
 - **Profile data**: `user_db.user_profiles` (owned by user-service)
-- **Notification data**: `notification_db.notification_preferences` and `notification_db.notification_records` (owned by notification-service)
+- **Notification data**: `notification_db.notification_preferences`, `notification_db.notification_records`, and `notification_db.in_app_notifications` (owned by notification-service)
 
 ### Message Queue
 
@@ -345,6 +350,7 @@ logger.GetLogger().Error("Database connection failed",
 1. **User Registration**: Auth Service creates user → publishes `user.created.v1`
 2. **User Profile Sync**: User Service consumes `user.updated.v1` and upserts profile data
 3. **User Profile Cleanup**: User Service consumes `user.deleted.v1` and deletes profile data
+4. **In-app account notices**: Auth Service publishes verification, password, profile/email, and role/status changes to `account.notifications.v1`; Notification Service persists one user-scoped notice per event
 
 ### Configuration
 
@@ -355,6 +361,7 @@ KAFKA_CLIENT_ID=auth-service
 KAFKA_TOPIC_USER_CREATED=user.created.v1
 KAFKA_TOPIC_USER_UPDATED=user.updated.v1
 KAFKA_TOPIC_USER_DELETED=user.deleted.v1
+KAFKA_TOPIC_ACCOUNT_NOTIFICATIONS=account.notifications.v1
 ```
 
 ### Event Schema Example
@@ -446,6 +453,7 @@ Both Compose stacks run the OpenTelemetry Collector. Services export OTLP/gRPC t
    KAFKA_TOPIC_USER_CREATED=user.created.v1
    KAFKA_TOPIC_USER_UPDATED=user.updated.v1
    KAFKA_TOPIC_USER_DELETED=user.deleted.v1
+   KAFKA_TOPIC_ACCOUNT_NOTIFICATIONS=account.notifications.v1
    ```
 
 ### Frontend Development
@@ -754,6 +762,7 @@ KAFKA_CLIENT_ID=auth-service-test
 KAFKA_TOPIC_USER_CREATED=user.created.v1
 KAFKA_TOPIC_USER_UPDATED=user.updated.v1
 KAFKA_TOPIC_USER_DELETED=user.deleted.v1
+KAFKA_TOPIC_ACCOUNT_NOTIFICATIONS=account.notifications.v1
 ```
 
 ## Features

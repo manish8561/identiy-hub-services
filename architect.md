@@ -15,8 +15,8 @@ flowchart LR
         GW[API Gateway\nlocalhost:8080\nRoutes + CORS + Swagger]
         AS[Auth Service\nlocalhost:8081\nAccounts / Sessions / Lifecycle]
         US[User Service\nlocalhost:8082\nProfile CRUD]
-        NS[Notification Service\nlocalhost:8083\nPreferences + Email Delivery]
-        KAFKA[Kafka\nUser lifecycle events]
+        NS[Notification Service\nlocalhost:8083\nEmail + In-App Inbox]
+        KAFKA[Kafka\nUser and account events]
     end
 
     subgraph Data[Data Stores]
@@ -39,17 +39,19 @@ flowchart LR
     AS -->|Publish user.created.v1| KAFKA
     AS -->|Publish user.updated.v1| KAFKA
     AS -->|Publish user.deleted.v1| KAFKA
+    AS -->|Publish account.notifications.v1| KAFKA
     AS -->|Verification / reset email| SMTP[SMTP Provider]
 
     KAFKA -->|Consume user lifecycle events| US
     US -->|Read / write user profiles| USERDB
     KAFKA -->|user.created.v1| NS
-    NS -->|Persist preferences and delivery history| NOTIFYDB
+    KAFKA -->|account.notifications.v1| NS
+    NS -->|Persist preferences, delivery history, and in-app notices| NOTIFYDB
     NS -->|SMTP welcome email| SMTP
 
     US -->|Return profile data| FE
     AS -->|Return auth result / cookie| FE
-    NS -->|Return preference and history| FE
+    NS -->|Return preferences, history, and in-app notices| FE
 ```
 
 ## Request and authentication flow
@@ -86,7 +88,7 @@ sequenceDiagram
 ```mermaid
 flowchart TD
     AUTH[Auth Service]
-    KAFKA[Kafka Topic: user.events]
+    KAFKA[Kafka Topics: user.events + account.notifications.v1]
     USER[User Service]
     NOTIFY[Notification Service]
     MONGO[(MongoDB user_db.user_profiles)]
@@ -100,7 +102,8 @@ flowchart TD
     USER -->|Upsert / Delete profile| MONGO
 
     KAFKA -->|user.created.v1| NOTIFY
-    NOTIFY -->|Persist preference + delivery history| NOTE
+    KAFKA -->|Account notification events| NOTIFY
+    NOTIFY -->|Persist preference, delivery history, and in-app items| NOTE
 ```
 
 ## Components
@@ -135,8 +138,11 @@ flowchart TD
 
 ### Notification Service
 
-- Stores notification preferences and delivery history
+- Stores notification preferences, email delivery history, and the in-app inbox
 - Consumes `user.created.v1` and sends a welcome email when enabled
+- Consumes account events from `account.notifications.v1` and persists user-scoped in-app notifications
+- Exposes recent notifications, unread count, mark-one-read, and mark-all-read APIs through the gateway
+- Deletes in-app notifications older than six months using a cancellable daily scheduler
 - Records failed or successful delivery attempts
 - Uses optional SMTP configuration and degrades gracefully when email is not configured
 
@@ -148,6 +154,7 @@ flowchart TD
 - `user_db.user_profiles`: synced profile data
 - `notification_db.notification_preferences`: per-user email preference
 - `notification_db.notification_records`: delivery history and outcomes
+- `notification_db.in_app_notifications`: persistent user-facing inbox items and read state
 
 ## Operational notes
 
@@ -167,9 +174,11 @@ flowchart TD
 
 Proposed follow-up work. Items are prioritized; higher priority should land before infra/product expansions unless a release needs them sooner.
 
-- Implementation of in-app notification feature for types of users and server side events to show them in the frontend
-- Also have the feature of read and all read notifications
-- A cron job to delete 6 months old notifications.
+- ~~Implementation of in-app notification feature for authenticated users~~ — ✅ Done: account events are consumed from Kafka, exposed through authenticated REST APIs, and shown in the frontend with a 30-second polling inbox.
+- ~~Read and mark-all-read notifications~~ — ✅ Done.
+- ~~Delete notifications older than six months~~ — ✅ Done with a cancellable daily service scheduler.
+- Consider MongoDB-managed expiry as a future alternative to the scheduled cleanup.
+- Keep SSE as a future delivery option; the current frontend uses REST polling.
 
 ### P0 — Security and correctness
 
@@ -234,7 +243,7 @@ Proposed follow-up work. Items are prioritized; higher priority should land befo
 - Zap structured logging, Swagger/OpenAPI on the gateway
 - Gateway rate limiting and dedicated router modules
 - Per-IP token-bucket rate limiting in Auth, User, and Notification services
-- Notification preferences + delivery history (email path)
+- Notification preferences, email delivery history, and in-app inbox with read state
 - Local / prod / test Docker Compose and `deploy.sh`
 - Local `make` lint / test / security tooling and unit tests for core packages
 - Toast notifications for success and error messages in the frontend

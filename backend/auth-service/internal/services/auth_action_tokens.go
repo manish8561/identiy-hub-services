@@ -70,7 +70,7 @@ func (s *AuthService) EnsureEmailVerificationDefaults(ctx context.Context) error
 	return nil
 }
 
-func (s *AuthService) VerifyEmail(token string) error {
+func (s *AuthService) VerifyEmail(token string, identifiers ...string) error {
 	record, err := s.consumeActionToken(token, actionTokenEmailVerification)
 	if err != nil {
 		return err
@@ -92,7 +92,10 @@ func (s *AuthService) VerifyEmail(token string) error {
 		}
 		return fmt.Errorf("verify account email: %w", err)
 	}
-	return s.publishUserUpdated(ctx, user)
+	if err := s.publishUserUpdated(ctx, user); err != nil {
+		return err
+	}
+	return s.publishAccountNotification(ctx, user.ID, models.EventTypeAccountEmailVerified, "", identifiers...)
 }
 
 func (s *AuthService) ResendVerification(email string) error {
@@ -127,7 +130,7 @@ func (s *AuthService) RequestPasswordReset(email string) error {
 	return s.issueActionEmail(ctx, user, actionTokenPasswordReset)
 }
 
-func (s *AuthService) ResetPassword(token, newPassword string) error {
+func (s *AuthService) ResetPassword(token, newPassword string, identifiers ...string) error {
 	if s.sessions == nil {
 		return errors.New("user session store is not configured")
 	}
@@ -155,10 +158,10 @@ func (s *AuthService) ResetPassword(token, newPassword string) error {
 	if err := s.sessions.RevokeAll(ctx, record.UserID, time.Now()); err != nil {
 		return &SessionStoreError{Operation: "revoke sessions after password reset", Err: err}
 	}
-	return nil
+	return s.publishAccountNotification(ctx, record.UserID, models.EventTypeAccountPasswordReset, "", identifiers...)
 }
 
-func (s *AuthService) SetAccountStatus(adminID, userID, status string) error {
+func (s *AuthService) SetAccountStatus(adminID, userID, status string, identifiers ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	users := s.mongoConfig.GetCollection("auth_users")
@@ -198,6 +201,7 @@ func (s *AuthService) SetAccountStatus(adminID, userID, status string) error {
 			return &SessionStoreError{Operation: "revoke suspended account sessions", Err: err}
 		}
 	}
+	statusChanged := user.Status != status
 	result, err := users.UpdateOne(ctx, bson.M{"_id": userID, "role": "customer"},
 		bson.M{"$set": bson.M{"status": status, "updatedAt": time.Now()}},
 	)
@@ -209,10 +213,16 @@ func (s *AuthService) SetAccountStatus(adminID, userID, status string) error {
 	}
 	user.Status = status
 	user.UpdatedAt = time.Now()
-	return s.publishUserUpdated(ctx, user)
+	if err := s.publishUserUpdated(ctx, user); err != nil {
+		return err
+	}
+	if statusChanged {
+		return s.publishAccountNotification(ctx, userID, models.EventTypeAccountStatusChanged, status, identifiers...)
+	}
+	return nil
 }
 
-func (s *AuthService) UpdateUserByAdmin(adminID, userID string, request models.AdminUpdateUserRequest) error {
+func (s *AuthService) UpdateUserByAdmin(adminID, userID string, request models.AdminUpdateUserRequest, identifiers ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	users := s.mongoConfig.GetCollection("auth_users")
@@ -255,6 +265,7 @@ func (s *AuthService) UpdateUserByAdmin(adminID, userID string, request models.A
 	}
 	emailChanged := user.Email != request.Email
 	roleChanged := user.Role != request.Role
+	nameChanged := user.Name != request.Name
 	if emailChanged {
 		duplicateCount, err := users.CountDocuments(ctx, bson.M{
 			"email": request.Email, "_id": bson.M{"$ne": userID},
@@ -301,7 +312,23 @@ func (s *AuthService) UpdateUserByAdmin(adminID, userID string, request models.A
 		return err
 	}
 	if emailChanged {
-		return s.issueActionEmail(ctx, user, actionTokenEmailVerification)
+		if err := s.issueActionEmail(ctx, user, actionTokenEmailVerification); err != nil {
+			return fmt.Errorf("email changed but verification email failed: %w", err)
+		}
+	}
+	if roleChanged {
+		if err := s.publishAccountNotification(ctx, userID, models.EventTypeAccountRoleChanged, "", identifiers...); err != nil {
+			return err
+		}
+	}
+	if emailChanged {
+		if err := s.publishAccountNotification(ctx, userID, models.EventTypeAccountEmailChanged, "", identifiers...); err != nil {
+			return err
+		}
+	} else if nameChanged {
+		if err := s.publishAccountNotification(ctx, userID, models.EventTypeAccountProfileUpdated, "", identifiers...); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -365,7 +392,7 @@ func (s *AuthService) deleteUserAccount(userID string) error {
 	return nil
 }
 
-func (s *AuthService) UpdateOwnProfile(token, name, email, currentPassword string) (bool, error) {
+func (s *AuthService) UpdateOwnProfile(token, name, email, currentPassword string, identifiers ...string) (bool, error) {
 	claims, active, err := s.validateActiveToken(token)
 	if err != nil {
 		return false, err
@@ -382,6 +409,7 @@ func (s *AuthService) UpdateOwnProfile(token, name, email, currentPassword strin
 	}
 
 	emailChanged := user.Email != email
+	nameChanged := user.Name != name
 	if emailChanged {
 		matches, _ := password.Check(user.Password, currentPassword)
 		if !matches {
@@ -426,6 +454,15 @@ func (s *AuthService) UpdateOwnProfile(token, name, email, currentPassword strin
 	if emailChanged {
 		if err := s.issueActionEmail(ctx, user, actionTokenEmailVerification); err != nil {
 			return true, fmt.Errorf("email changed but verification email failed: %w", err)
+		}
+	}
+	if emailChanged {
+		if err := s.publishAccountNotification(ctx, user.ID, models.EventTypeAccountEmailChanged, "", identifiers...); err != nil {
+			return true, err
+		}
+	} else if nameChanged {
+		if err := s.publishAccountNotification(ctx, user.ID, models.EventTypeAccountProfileUpdated, "", identifiers...); err != nil {
+			return emailChanged, err
 		}
 	}
 	return emailChanged, nil
@@ -520,6 +557,28 @@ func (s *AuthService) publishUserUpdated(ctx context.Context, user models.User) 
 	}
 	if err := s.publisher.PublishUserUpdated(ctx, event); err != nil {
 		return fmt.Errorf("publish account update: %w", err)
+	}
+	return nil
+}
+
+func (s *AuthService) publishAccountNotification(ctx context.Context, userID, eventType, status string, identifiers ...string) error {
+	if s.publisher == nil {
+		return nil
+	}
+	traceID := ""
+	correlationID := ""
+	if len(identifiers) > 0 {
+		traceID = identifiers[0]
+	}
+	if len(identifiers) > 1 {
+		correlationID = identifiers[1]
+	}
+	event := models.AccountNotificationEvent{
+		EventID: primitive.NewObjectID().Hex(), EventType: eventType,
+		Timestamp: time.Now().UTC(), TraceID: traceID, CorrelationID: correlationID, UserID: userID, Status: status,
+	}
+	if err := s.publisher.PublishAccountNotification(ctx, event); err != nil {
+		return &AccountNotificationPublishError{EventType: eventType, Err: err}
 	}
 	return nil
 }

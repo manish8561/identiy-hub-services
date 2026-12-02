@@ -14,16 +14,29 @@ import (
 type MongoRepository struct {
 	preferences *mongo.Collection
 	records     *mongo.Collection
+	inApp       *mongo.Collection
 }
 
 func NewMongoRepository(db *mongo.Database) (*MongoRepository, error) {
-	repo := &MongoRepository{preferences: db.Collection("notification_preferences"), records: db.Collection("notification_records")}
+	repo := &MongoRepository{
+		preferences: db.Collection("notification_preferences"),
+		records:     db.Collection("notification_records"),
+		inApp:       db.Collection("in_app_notifications"),
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_, err := repo.records.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "eventId", Value: 1}}, Options: options.Index().SetUnique(true)},
 		{Keys: bson.D{{Key: "userId", Value: 1}, {Key: "createdAt", Value: -1}}},
 		{Keys: bson.D{{Key: "expireAt", Value: 1}}, Options: options.Index().SetExpireAfterSeconds(0)},
+	})
+	if err != nil {
+		return nil, err
+	}
+	_, err = repo.inApp.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "eventId", Value: 1}}, Options: options.Index().SetUnique(true)},
+		{Keys: bson.D{{Key: "userId", Value: 1}, {Key: "createdAt", Value: -1}}},
+		{Keys: bson.D{{Key: "createdAt", Value: 1}}},
 	})
 	if err != nil {
 		return nil, err
@@ -85,4 +98,59 @@ func (r *MongoRepository) ListRecords(ctx context.Context, userID string, page, 
 		return nil, 0, err
 	}
 	return items, total, nil
+}
+
+func (r *MongoRepository) CreateInAppNotification(ctx context.Context, notification models.InAppNotification) (bool, error) {
+	_, err := r.inApp.InsertOne(ctx, notification)
+	if mongo.IsDuplicateKeyError(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (r *MongoRepository) ListInAppNotifications(ctx context.Context, userID string, size int) ([]models.InAppNotification, error) {
+	cursor, err := r.inApp.Find(ctx, bson.M{"userId": userID}, options.Find().
+		SetSort(bson.D{{Key: "createdAt", Value: -1}}).
+		SetLimit(int64(size)))
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+	items := make([]models.InAppNotification, 0)
+	if err := cursor.All(ctx, &items); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+func (r *MongoRepository) CountUnreadInAppNotifications(ctx context.Context, userID string) (int64, error) {
+	return r.inApp.CountDocuments(ctx, bson.M{"userId": userID, "isRead": false})
+}
+
+func (r *MongoRepository) MarkInAppNotificationRead(ctx context.Context, userID, id string, readAt time.Time) (bool, error) {
+	result, err := r.inApp.UpdateOne(ctx, bson.M{"_id": id, "userId": userID}, bson.M{"$set": bson.M{
+		"isRead": true, "readAt": readAt,
+	}})
+	if err != nil {
+		return false, err
+	}
+	return result.MatchedCount > 0, nil
+}
+
+func (r *MongoRepository) MarkAllInAppNotificationsRead(ctx context.Context, userID string, readAt time.Time) (int64, error) {
+	result, err := r.inApp.UpdateMany(ctx, bson.M{"userId": userID, "isRead": false}, bson.M{"$set": bson.M{
+		"isRead": true, "readAt": readAt,
+	}})
+	if err != nil {
+		return 0, err
+	}
+	return result.ModifiedCount, nil
+}
+
+func (r *MongoRepository) DeleteExpiredInAppNotifications(ctx context.Context, cutoff time.Time) (int64, error) {
+	result, err := r.inApp.DeleteMany(ctx, bson.M{"createdAt": bson.M{"$lt": cutoff}})
+	if err != nil {
+		return 0, err
+	}
+	return result.DeletedCount, nil
 }

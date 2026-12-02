@@ -222,7 +222,13 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-	if err := h.authService.ChangePassword(token, req.CurrentPassword, req.NewPassword); err != nil {
+	if err := h.authService.ChangePassword(
+		token,
+		req.CurrentPassword,
+		req.NewPassword,
+		c.GetHeader("X-Trace-ID"),
+		c.GetHeader("X-Correlation-ID"),
+	); err != nil {
 		switch {
 		case errors.Is(err, services.ErrInvalidCurrentPassword):
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -233,6 +239,9 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		case isSessionStoreError(err):
 			h.logger.Error("Failed to revoke other sessions after password change", zap.Error(err))
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "password changed but failed to revoke other sessions"})
+		case isAccountNotificationPublishError(err):
+			h.logger.Error("Password changed but account notification could not be published", zap.Error(err))
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "password changed but notification could not be published"})
 		default:
 			h.logger.Error("Failed to change password", zap.Error(err))
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to change password"})
@@ -249,7 +258,7 @@ func (h *AuthHandler) VerifyEmail(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.VerifyEmail(req.Token); err != nil {
+	if err := h.authService.VerifyEmail(req.Token, c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID")); err != nil {
 		h.writeActionError(c, "verify email", err)
 		return
 	}
@@ -302,7 +311,7 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.ResetPassword(req.Token, req.NewPassword); err != nil {
+	if err := h.authService.ResetPassword(req.Token, req.NewPassword, c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID")); err != nil {
 		h.writeActionError(c, "reset password", err)
 		return
 	}
@@ -325,13 +334,19 @@ func (h *AuthHandler) SetAccountStatus(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.SetAccountStatus(validation.UserID, c.Param("id"), req.Status); err != nil {
+	if err := h.authService.SetAccountStatus(
+		validation.UserID, c.Param("id"), req.Status,
+		c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID"),
+	); err != nil {
 		switch {
 		case errors.Is(err, services.ErrForbidden):
 			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 		case isSessionStoreError(err):
 			h.logger.Error("Failed to revoke sessions for account status change", zap.Error(err))
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update account status"})
+		case isAccountNotificationPublishError(err):
+			h.logger.Error("Account status changed but notification could not be published", zap.Error(err))
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "account status changed but notification could not be published"})
 		default:
 			h.logger.Error("Failed to update account status", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -357,10 +372,16 @@ func (h *AuthHandler) UpdateUserByAdmin(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.UpdateUserByAdmin(validation.UserID, c.Param("id"), req); err != nil {
+	if err := h.authService.UpdateUserByAdmin(
+		validation.UserID, c.Param("id"), req,
+		c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID"),
+	); err != nil {
 		switch {
 		case errors.Is(err, services.ErrForbidden):
 			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+		case isAccountNotificationPublishError(err):
+			h.logger.Error("Account updated but notification could not be published", zap.Error(err))
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "account updated but notification could not be published"})
 		default:
 			h.logger.Error("Failed to update user account", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -410,10 +431,21 @@ func (h *AuthHandler) UpdateOwnProfile(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-	emailChanged, err := h.authService.UpdateOwnProfile(token, req.Name, req.Email, req.CurrentPassword)
+	emailChanged, err := h.authService.UpdateOwnProfile(
+		token, req.Name, req.Email, req.CurrentPassword,
+		c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID"),
+	)
 	if err != nil {
 		if emailChanged {
 			h.clearAccessTokenCookie(c)
+			if isAccountNotificationPublishError(err) {
+				h.logger.Error("Email changed but account notification could not be published", zap.Error(err))
+				c.JSON(http.StatusServiceUnavailable, gin.H{
+					"error":                "email changed but notification could not be published",
+					"verificationRequired": true,
+				})
+				return
+			}
 			c.JSON(http.StatusServiceUnavailable, gin.H{
 				"error":                "email changed but verification could not be completed; use the login page to resend verification",
 				"verificationRequired": true,
@@ -428,6 +460,9 @@ func (h *AuthHandler) UpdateOwnProfile(c *gin.Context) {
 		case isSessionStoreError(err):
 			h.logger.Error("Failed to revoke sessions after profile update", zap.Error(err))
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update profile"})
+		case isAccountNotificationPublishError(err):
+			h.logger.Error("Profile updated but notification could not be published", zap.Error(err))
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "profile updated but notification could not be published"})
 		default:
 			h.logger.Error("Failed to update current profile", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -484,6 +519,9 @@ func (h *AuthHandler) writeActionError(c *gin.Context, action string, err error)
 	switch {
 	case errors.Is(err, services.ErrInvalidActionToken):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	case isAccountNotificationPublishError(err):
+		h.logger.Error("Account action completed but notification could not be published", zap.Error(err))
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "account action completed but notification could not be published"})
 	case isSessionStoreError(err):
 		h.logger.Error("Failed to complete "+action, zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to " + action})
@@ -511,6 +549,11 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 func isSessionStoreError(err error) bool {
 	var sessionErr *services.SessionStoreError
 	return errors.As(err, &sessionErr)
+}
+
+func isAccountNotificationPublishError(err error) bool {
+	var notificationErr *services.AccountNotificationPublishError
+	return errors.As(err, &notificationErr)
 }
 
 func (h *AuthHandler) extractToken(c *gin.Context) string {

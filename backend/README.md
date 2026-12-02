@@ -49,8 +49,12 @@ Admin accounts must be provisioned through a trusted operational process; users 
   - `GET /api/notifications/preferences` - Read the current user's email preference
   - `PUT /api/notifications/preferences` - Update it with `{"emailEnabled": true}`
   - `GET /api/notifications/history?page=1&size=20` - List the current user's delivery history
-- **Event**: Consumes `user.created.v1` and sends a welcome email when enabled. Event IDs are unique in notification history to make redelivery idempotent.
-- **Retention**: Notification records expire after 90 days.
+- `GET /api/notifications/in-app?size=5` - List recent in-app notifications and unread count
+- `GET /api/notifications/in-app/unread-count` - Get the unread count
+- `PATCH /api/notifications/in-app/:id/read` - Mark one of the current user's notifications read
+- `PUT /api/notifications/in-app/read-all` - Mark all of the current user's notifications read
+- **Events**: Consumes `user.created.v1` for the welcome email and account-created notification, plus `account.notifications.v1` for email verification, password changes/resets, profile/email changes, and role/status updates. Event IDs make notification creation idempotent on redelivery.
+- **Retention**: Email delivery history expires after 90 days. A cancellable daily service job deletes in-app notifications older than six months.
 - **Email configuration**: Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM`. These values are not committed; attempted delivery without SMTP configuration is recorded as failed.
 
 ### 4. API Gateway (`api-gateway`)
@@ -70,13 +74,15 @@ Admin accounts must be provisioned through a trusted operational process; users 
 - **MongoDB**: Database-per-service model
 - **Collections**: `auth_db.auth_users` and `auth_db.user_sessions` (auth-service), `user_db.user_profiles` (user-service, synced via Kafka)
 - **Action tokens**: `auth_db.auth_action_tokens` stores only SHA-256 token hashes, with TTL expiry; verification links expire after 24 hours and password-reset links after 30 minutes. Tokens are single-use.
-- **Notification database**: `notification_db.notification_preferences` and `notification_db.notification_records`
+- **Notification database**: `notification_db.notification_preferences`, `notification_db.notification_records`, and `notification_db.in_app_notifications`
 
 ### Kafka delivery and recovery
 
 The user and notification consumers retry failed event processing up to five times with exponential backoff (1, 2, 4, then 8 seconds). After the final failure they publish the original payload to their configured dead-letter topic (`KAFKA_DLQ_TOPIC`, defaulting to `user.events.user-service.dlq` or `user.events.notification-service.dlq`) with source offset and failure metadata. The source offset is committed only after successful processing or successful DLQ publication; if the DLQ is unavailable, the source event remains eligible for redelivery.
 
 Registration stores its `user.created.v1` event alongside the new account in `auth_db.auth_users`. Auth-service periodically publishes pending events and clears the stored event only after Kafka acknowledges it, so a broker outage does not lose a successful registration's synchronization event. Publication is at-least-once; downstream consumers should continue to handle duplicate event IDs idempotently.
+
+Successful verification, password, profile/email, and admin role/status changes publish account notifications to `account.notifications.v1`. The frontend polls recent notifications and unread count every 30 seconds while signed in; it does not use SSE or WebSockets.
 
 ## Authentication
 
@@ -585,6 +591,7 @@ ALLOWED_ORIGINS=http://localhost:4200,http://localhost:8085
 KAFKA_BROKERS=kafka:9092
 KAFKA_GROUP_ID=notification-service-group
 KAFKA_TOPIC_USER_CREATED=user.created.v1
+KAFKA_TOPIC_ACCOUNT_NOTIFICATIONS=account.notifications.v1
 KAFKA_DLQ_TOPIC=user.events.notification-service.dlq
 
 # API Gateway

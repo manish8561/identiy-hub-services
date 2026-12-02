@@ -51,6 +51,8 @@ spec:
                   optional: true
             - name: KAFKA_CLIENT_ID
               value: auth-service
+            - name: KAFKA_TOPIC_ACCOUNT_NOTIFICATIONS
+              value: account.notifications.v1
             - name: OTEL_SERVICE_NAME
               value: auth-service
           startupProbe:

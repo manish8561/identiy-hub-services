@@ -89,6 +89,7 @@ func main() {
 		cfg.KafkaTopicUserCreated,
 		cfg.KafkaTopicUserUpdated,
 		cfg.KafkaTopicUserDeleted,
+		cfg.KafkaTopicAccountNotifications,
 	)
 	if err != nil {
 		log.Error("Failed to initialize Kafka publisher", zap.Error(err))

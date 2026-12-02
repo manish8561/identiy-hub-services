@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,11 +13,12 @@ import (
 type memoryRepository struct {
 	preference *models.Preference
 	records    map[string]models.Record
+	inApp      map[string]models.InAppNotification
 	total      int64
 }
 
 func newMemoryRepository() *memoryRepository {
-	return &memoryRepository{records: make(map[string]models.Record)}
+	return &memoryRepository{records: make(map[string]models.Record), inApp: make(map[string]models.InAppNotification)}
 }
 
 func (r *memoryRepository) GetPreference(_ context.Context, userID string) (*models.Preference, error) {
@@ -63,6 +65,70 @@ func (r *memoryRepository) ListRecords(_ context.Context, _ string, page, size i
 	return []models.Record{{ID: "record-1", Status: "sent"}}, r.total, nil
 }
 
+func (r *memoryRepository) CreateInAppNotification(_ context.Context, notification models.InAppNotification) (bool, error) {
+	if _, exists := r.inApp[notification.EventID]; exists {
+		return false, nil
+	}
+	r.inApp[notification.EventID] = notification
+	return true, nil
+}
+
+func (r *memoryRepository) ListInAppNotifications(_ context.Context, userID string, size int) ([]models.InAppNotification, error) {
+	items := make([]models.InAppNotification, 0)
+	for _, item := range r.inApp {
+		if item.UserID == userID && len(items) < size {
+			items = append(items, item)
+		}
+	}
+	return items, nil
+}
+
+func (r *memoryRepository) CountUnreadInAppNotifications(_ context.Context, userID string) (int64, error) {
+	var count int64
+	for _, item := range r.inApp {
+		if item.UserID == userID && !item.IsRead {
+			count++
+		}
+	}
+	return count, nil
+}
+
+func (r *memoryRepository) MarkInAppNotificationRead(_ context.Context, userID, id string, readAt time.Time) (bool, error) {
+	for eventID, item := range r.inApp {
+		if item.UserID == userID && item.ID == id {
+			item.IsRead = true
+			item.ReadAt = &readAt
+			r.inApp[eventID] = item
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (r *memoryRepository) MarkAllInAppNotificationsRead(_ context.Context, userID string, readAt time.Time) (int64, error) {
+	var updated int64
+	for eventID, item := range r.inApp {
+		if item.UserID == userID && !item.IsRead {
+			item.IsRead = true
+			item.ReadAt = &readAt
+			r.inApp[eventID] = item
+			updated++
+		}
+	}
+	return updated, nil
+}
+
+func (r *memoryRepository) DeleteExpiredInAppNotifications(_ context.Context, cutoff time.Time) (int64, error) {
+	var deleted int64
+	for eventID, item := range r.inApp {
+		if item.CreatedAt.Before(cutoff) {
+			delete(r.inApp, eventID)
+			deleted++
+		}
+	}
+	return deleted, nil
+}
+
 type recordingEmailSender struct {
 	calls int
 	err   error
@@ -91,6 +157,9 @@ func TestHandleUserCreatedHonorsDisabledPreference(t *testing.T) {
 	}
 	if got := repository.records["event-1"].Status; got != "skipped" {
 		t.Fatalf("expected skipped status, got %q", got)
+	}
+	if _, exists := repository.inApp["event-1"]; !exists {
+		t.Fatal("expected in-app registration notification")
 	}
 }
 
@@ -136,5 +205,85 @@ func TestHistoryNormalizesPagination(t *testing.T) {
 	}
 	if response.Page != 1 || response.Size != 20 {
 		t.Fatalf("expected page 1 size 20, got page %d size %d", response.Page, response.Size)
+	}
+}
+
+func TestHandleAccountNotificationCreatesOnlyOneInAppNotification(t *testing.T) {
+	repository := newMemoryRepository()
+	service := NewNotificationService(repository, nil)
+	event := models.AccountNotificationEvent{
+		EventID: "password-change-1", EventType: "account.password_changed.v1",
+		UserID: "user-1", Timestamp: time.Now().UTC(),
+	}
+
+	for range 2 {
+		if err := service.HandleAccountNotification(context.Background(), event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := len(repository.inApp); got != 1 {
+		t.Fatalf("expected one notification after event redelivery, got %d", got)
+	}
+	item := repository.inApp[event.EventID]
+	if item.Title != "Password changed" || !strings.Contains(item.Message, "signed out") {
+		t.Fatalf("unexpected notification content: %+v", item)
+	}
+}
+
+func TestMarkInAppReadIsScopedToRecipient(t *testing.T) {
+	repository := newMemoryRepository()
+	repository.inApp["event-1"] = models.InAppNotification{
+		ID: "notification-1", EventID: "event-1", UserID: "user-1",
+	}
+	service := NewNotificationService(repository, nil)
+
+	if err := service.MarkInAppRead(context.Background(), "other-user", "notification-1"); !errors.Is(err, ErrInAppNotificationNotFound) {
+		t.Fatalf("expected notification not found for another user, got %v", err)
+	}
+	if err := service.MarkInAppRead(context.Background(), "user-1", "notification-1"); err != nil {
+		t.Fatal(err)
+	}
+	if !repository.inApp["event-1"].IsRead {
+		t.Fatal("expected notification to be marked read")
+	}
+}
+
+func TestDeleteExpiredInAppNotifications(t *testing.T) {
+	cutoff := time.Now().UTC().AddDate(0, -6, 0)
+	repository := newMemoryRepository()
+	repository.inApp["expired"] = models.InAppNotification{
+		ID: "old", EventID: "expired", UserID: "user-1", CreatedAt: cutoff.Add(-time.Second),
+	}
+	repository.inApp["current"] = models.InAppNotification{
+		ID: "new", EventID: "current", UserID: "user-1", CreatedAt: cutoff,
+	}
+
+	deleted, err := NewNotificationService(repository, nil).DeleteExpiredInApp(context.Background(), cutoff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deleted != 1 {
+		t.Fatalf("expected one expired notification deleted, got %d", deleted)
+	}
+	if _, exists := repository.inApp["current"]; !exists {
+		t.Fatal("expected notification at cutoff to be retained")
+	}
+}
+
+func TestMarkAllInAppReadIsUserScoped(t *testing.T) {
+	repository := newMemoryRepository()
+	repository.inApp["first"] = models.InAppNotification{ID: "first", EventID: "first", UserID: "user-1"}
+	repository.inApp["second"] = models.InAppNotification{ID: "second", EventID: "second", UserID: "user-1"}
+	repository.inApp["other"] = models.InAppNotification{ID: "other", EventID: "other", UserID: "user-2"}
+
+	updated, err := NewNotificationService(repository, nil).MarkAllInAppRead(context.Background(), "user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated != 2 {
+		t.Fatalf("expected two notifications updated, got %d", updated)
+	}
+	if repository.inApp["other"].IsRead {
+		t.Fatal("mark-all-read modified another user's notification")
 	}
 }

@@ -41,6 +41,8 @@ spec:
               value: notification-service
             - name: KAFKA_GROUP_ID
               value: notification-service-group
+            - name: KAFKA_TOPIC_ACCOUNT_NOTIFICATIONS
+              value: account.notifications.v1
             - name: SMTP_USERNAME
               valueFrom:
                 secretKeyRef:

@@ -13,6 +13,16 @@ type UserEvent struct {
 	Name          string    `json:"name"`
 }
 
+type AccountNotificationEvent struct {
+	EventID       string    `json:"event_id"`
+	EventType     string    `json:"event_type"`
+	Timestamp     time.Time `json:"timestamp"`
+	TraceID       string    `json:"trace_id,omitempty"`
+	CorrelationID string    `json:"correlation_id,omitempty"`
+	UserID        string    `json:"user_id"`
+	Status        string    `json:"status,omitempty"`
+}
+
 type Preference struct {
 	UserID       string    `json:"userId" bson:"_id"`
 	EmailEnabled bool      `json:"emailEnabled" bson:"emailEnabled"`
@@ -37,4 +47,21 @@ type HistoryResponse struct {
 	Total int64    `json:"total"`
 	Page  int      `json:"page"`
 	Size  int      `json:"size"`
+}
+
+type InAppNotification struct {
+	ID        string     `json:"id" bson:"_id"`
+	EventID   string     `json:"-" bson:"eventId"`
+	UserID    string     `json:"-" bson:"userId"`
+	Type      string     `json:"type" bson:"type"`
+	Title     string     `json:"title" bson:"title"`
+	Message   string     `json:"message" bson:"message"`
+	IsRead    bool       `json:"isRead" bson:"isRead"`
+	CreatedAt time.Time  `json:"createdAt" bson:"createdAt"`
+	ReadAt    *time.Time `json:"readAt,omitempty" bson:"readAt,omitempty"`
+}
+
+type InAppListResponse struct {
+	Items       []InAppNotification `json:"items"`
+	UnreadCount int64               `json:"unreadCount"`
 }

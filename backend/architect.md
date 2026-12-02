@@ -15,8 +15,8 @@ flowchart LR
         GW[API Gateway\nlocalhost:8080\nRoutes + CORS]
         AS[Auth Service\nlocalhost:8081\nLogin / Register / Validate / Refresh]
         US[User Service\nlocalhost:8082\nProfile CRUD + Auth Middleware]
-        NS[Notification Service\nlocalhost:8083\nEmail + Preference/History APIs]
-        KAFKA[Kafka\nUser lifecycle events]
+        NS[Notification Service\nlocalhost:8083\nEmail + In-App Inbox APIs]
+        KAFKA[Kafka\nUser and account events]
     end
 
     subgraph Data[Data Stores]
@@ -39,11 +39,13 @@ flowchart LR
     AS -->|Publish user.created.v1| KAFKA
     AS -->|Publish user.updated.v1| KAFKA
     AS -->|Publish user.deleted.v1| KAFKA
+    AS -->|Publish account.notifications.v1| KAFKA
 
     KAFKA -->|Consume user lifecycle events| US
     US -->|Read / write user profiles| USERDB
     KAFKA -->|user.created.v1| NS
-    NS -->|Persist preferences and delivery history| NOTIFYDB
+    KAFKA -->|account.notifications.v1| NS
+    NS -->|Persist preferences, delivery history, and in-app notices| NOTIFYDB
     NS -->|SMTP welcome email| EMAIL[Email provider]
 
     US -->|Return profile data| FE
@@ -102,16 +104,19 @@ flowchart TD
 ```mermaid
 flowchart LR
     AUTH[Auth Service]
-    KAFKA[Kafka Topic: user.created.v1]
+    KAFKA[Kafka Topics: user.created.v1 + account.notifications.v1]
     NOTIFY[Notification Service]
     PREF[(notification_db.notification_preferences)]
     HIST[(notification_db.notification_records)]
+    INAPP[(notification_db.in_app_notifications)]
     SMTP[SMTP provider]
 
     AUTH -->|User created| KAFKA
+    AUTH -->|Verification / password / profile / access change| KAFKA
     KAFKA -->|Consume event| NOTIFY
     NOTIFY -->|Load user preference| PREF
     NOTIFY -->|Store delivery result| HIST
+    NOTIFY -->|Persist user-scoped inbox item| INAPP
     NOTIFY -->|Send welcome email| SMTP
 ```
 
@@ -124,8 +129,10 @@ flowchart LR
 5. JWT is stored in an HttpOnly cookie named `access_token`.
 6. Events are published to Kafka when user lifecycle changes occur.
 7. User service consumes those events to keep the profile database synchronized.
-8. Notification service consumes `user.created.v1`, checks the user's email preference, and records the welcome-email outcome. Browser clients can only read or update their own preference and history through the gateway.
-9. Failed consumer events are retried with backoff and written to service-specific DLQ topics after the retry budget is exhausted.
+8. Notification service consumes `user.created.v1` for the welcome email and account-created inbox item, and `account.notifications.v1` for verification, password, profile/email, and role/status notices. Authenticated users can access only their own in-app items and email preference/history through the gateway.
+9. The Angular header polls the in-app inbox and unread count every 30 seconds while signed in. Users can mark one or all items read.
+10. A cancellable daily Notification Service job deletes in-app notifications older than six months; email delivery history retains its separate 90-day TTL.
+11. Failed consumer events are retried with backoff and written to service-specific DLQ topics after the retry budget is exhausted.
 
 ## Tracing and correlation
 
@@ -144,7 +151,7 @@ flowchart LR
 - `auth-service` owns `auth_db` authentication data.
 - `user-service` owns `user_db` profile data.
 - [x] Documented the relationship: each `user_profiles` document corresponds to an `auth_users` document by the same user ID (`_id`). They are separate collections with no database-level foreign key; Kafka lifecycle events asynchronously create, update, and delete the profile.
-- `notification-service` owns `notification_db` preferences and delivery history.
+- `notification-service` owns `notification_db` preferences, email delivery history, and the in-app notification collection.
 - The API gateway is the single entry point for frontend traffic.
 - Cookie-based auth is used for browser sessions, and token validation also supports bearer-token fallback in some flows.
 - The gateway exposes `/health` and proxied service health endpoints at `/api/auth/health`, `/api/users/health`, and `/api/notifications/health`.

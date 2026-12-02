@@ -30,7 +30,7 @@ const (
 	retryBackoff          = time.Second
 )
 
-func NewEventConsumer(brokers, groupID, clientID, topic, dlqTopic string, service *NotificationService, logger *zap.Logger) (*EventConsumer, error) {
+func NewEventConsumer(brokers, groupID, clientID string, topics []string, dlqTopic string, service *NotificationService, logger *zap.Logger) (*EventConsumer, error) {
 	if strings.TrimSpace(brokers) == "" {
 		return nil, nil
 	}
@@ -43,11 +43,17 @@ func NewEventConsumer(brokers, groupID, clientID, topic, dlqTopic string, servic
 	if len(brokerList) == 0 {
 		return nil, nil
 	}
-	dlqTopic = strings.TrimSpace(dlqTopic)
-	if groupID == "" || topic == "" || dlqTopic == "" {
-		return nil, errors.New("kafka group id, user-created topic, and dead-letter topic are required")
+	topicList := make([]string, 0, len(topics))
+	for _, topic := range topics {
+		if topic = strings.TrimSpace(topic); topic != "" {
+			topicList = append(topicList, topic)
+		}
 	}
-	reader := kafka.NewReader(kafka.ReaderConfig{Brokers: brokerList, GroupID: groupID, Topic: topic, MinBytes: 1, MaxBytes: 10e6, Dialer: &kafka.Dialer{ClientID: clientID}})
+	dlqTopic = strings.TrimSpace(dlqTopic)
+	if groupID == "" || len(topicList) == 0 || dlqTopic == "" {
+		return nil, errors.New("kafka group id, event topics, and dead-letter topic are required")
+	}
+	reader := kafka.NewReader(kafka.ReaderConfig{Brokers: brokerList, GroupID: groupID, GroupTopics: topicList, MinBytes: 1, MaxBytes: 10e6, Dialer: &kafka.Dialer{ClientID: clientID}})
 	dlq := &kafka.Writer{
 		Addr:            kafka.TCP(brokerList...),
 		Topic:           dlqTopic,
@@ -72,7 +78,7 @@ func (c *EventConsumer) Start(ctx context.Context) {
 			if errors.Is(err, context.Canceled) {
 				return
 			}
-			c.logger.Error("failed to fetch user-created event", zap.Error(err))
+			c.logger.Error("failed to fetch account notification event", zap.Error(err))
 			if !waitForRetry(ctx, retryBackoff) {
 				return
 			}
@@ -86,11 +92,24 @@ func (c *EventConsumer) Start(ctx context.Context) {
 		processCtx, span := otel.Tracer("notification-service/kafka").Start(processCtx, "process "+message.Topic, oteltrace.WithSpanKind(oteltrace.SpanKindConsumer))
 
 		attempts, processErr := retryMessage(processCtx, maxProcessingAttempts, retryBackoff, func() error {
-			var event models.UserEvent
-			if err := json.Unmarshal(message.Value, &event); err != nil {
-				return fmt.Errorf("unmarshal user-created event: %w", err)
+			var envelope struct {
+				EventType string `json:"event_type"`
 			}
-			return c.service.HandleUserCreated(processCtx, event)
+			if err := json.Unmarshal(message.Value, &envelope); err != nil {
+				return fmt.Errorf("unmarshal account event: %w", err)
+			}
+			if envelope.EventType == "user.created.v1" {
+				var event models.UserEvent
+				if err := json.Unmarshal(message.Value, &event); err != nil {
+					return fmt.Errorf("unmarshal user-created event: %w", err)
+				}
+				return c.service.HandleUserCreated(processCtx, event)
+			}
+			var event models.AccountNotificationEvent
+			if err := json.Unmarshal(message.Value, &event); err != nil {
+				return fmt.Errorf("unmarshal account notification event: %w", err)
+			}
+			return c.service.HandleAccountNotification(processCtx, event)
 		})
 		if processErr != nil {
 			span.RecordError(processErr)
@@ -138,7 +157,7 @@ func (c *EventConsumer) Start(ctx context.Context) {
 					correlationID = event.CorrelationID
 				}
 			}
-			c.logger.Info("Processed user-created event",
+			c.logger.Info("Processed account notification event",
 				zap.String("topic", message.Topic),
 				zap.String("trace_id", traceID),
 				zap.String("correlation_id", correlationID),
@@ -206,7 +225,7 @@ func (c *EventConsumer) publishDeadLetterWithRetry(ctx context.Context, message 
 		if err := c.publishDeadLetter(ctx, message, attempts, cause); err == nil {
 			return nil
 		} else {
-			c.logger.Error("failed to publish user-created event to dead-letter topic",
+			c.logger.Error("failed to publish account notification event to dead-letter topic",
 				zap.Error(err),
 				zap.String("topic", message.Topic),
 				zap.Int("processing_attempts", attempts),

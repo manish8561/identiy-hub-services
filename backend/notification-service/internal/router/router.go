@@ -26,7 +26,7 @@ func New(handler *handlers.NotificationHandler, secret string, origins []string,
 				c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
 				c.Writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Correlation-ID, X-Trace-ID, X-Span-ID")
 				c.Writer.Header().Set("Access-Control-Expose-Headers", "X-Correlation-ID, X-Trace-ID, X-Span-ID, X-Parent-Span-ID")
-				c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, PUT, OPTIONS")
+				c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, PUT, PATCH, OPTIONS")
 				break
 			}
 		}
@@ -40,6 +40,10 @@ func New(handler *handlers.NotificationHandler, secret string, origins []string,
 	api.GET("/preferences", handler.GetPreference)
 	api.PUT("/preferences", handler.UpdatePreference)
 	api.GET("/history", handler.History)
+	api.GET("/in-app", handler.InAppNotifications)
+	api.GET("/in-app/unread-count", handler.UnreadInAppCount)
+	api.PATCH("/in-app/:id/read", handler.MarkInAppRead)
+	api.PUT("/in-app/read-all", handler.MarkAllInAppRead)
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "healthy", "service": "notification-service"})
 	})

@@ -156,6 +156,99 @@ paths:
                 "401":
                     description: Authentication required
 
+    /api/notifications/in-app:
+        get:
+            tags:
+                - Notifications
+            summary: List recent in-app notifications for the current user
+            security:
+                - cookieAuth: []
+            parameters:
+                - name: size
+                  in: query
+                  schema: { type: integer, minimum: 1, maximum: 20, default: 5 }
+            responses:
+                "200":
+                    description: Recent in-app notifications and unread count
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    items:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                id: { type: string }
+                                                type: { type: string }
+                                                title: { type: string }
+                                                message: { type: string }
+                                                isRead: { type: boolean }
+                                                createdAt: { type: string, format: date-time }
+                                                readAt: { type: string, format: date-time }
+                                    unreadCount: { type: integer }
+                "401":
+                    description: Authentication required
+
+    /api/notifications/in-app/unread-count:
+        get:
+            tags:
+                - Notifications
+            summary: Get the current user's unread notification count
+            security:
+                - cookieAuth: []
+            responses:
+                "200":
+                    description: Unread notification count
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    unreadCount: { type: integer }
+                "401":
+                    description: Authentication required
+
+    /api/notifications/in-app/{id}/read:
+        patch:
+            tags:
+                - Notifications
+            summary: Mark one of the current user's notifications as read
+            security:
+                - cookieAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: string }
+            responses:
+                "200":
+                    description: Notification marked as read
+                "401":
+                    description: Authentication required
+                "404":
+                    description: Notification not found for the current user
+
+    /api/notifications/in-app/read-all:
+        put:
+            tags:
+                - Notifications
+            summary: Mark all of the current user's notifications as read
+            security:
+                - cookieAuth: []
+            responses:
+                "200":
+                    description: Notifications marked as read
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    updated: { type: integer }
+                "401":
+                    description: Authentication required
+
     /health:
         get:
             tags:
