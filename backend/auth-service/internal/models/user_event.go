@@ -14,6 +14,10 @@ const (
 	EventTypeAccountEmailChanged    = "account.email_changed.v1"
 	EventTypeAccountRoleChanged     = "account.role_changed.v1"
 	EventTypeAccountStatusChanged   = "account.status_changed.v1"
+	EventTypeAccountActionEmail     = "account.action_email.v1"
+
+	AccountEmailActionVerify        = "verify_email"
+	AccountEmailActionPasswordReset = "password_reset"
 )
 
 // UserEvent represents user lifecycle changes published to Kafka.
@@ -39,4 +43,8 @@ type AccountNotificationEvent struct {
 	CorrelationID string    `json:"correlation_id,omitempty"`
 	UserID        string    `json:"user_id"`
 	Status        string    `json:"status,omitempty"`
+	Email         string    `json:"email,omitempty"`
+	Name          string    `json:"name,omitempty"`
+	Action        string    `json:"action,omitempty"`
+	ActionURL     string    `json:"action_url,omitempty"`
 }

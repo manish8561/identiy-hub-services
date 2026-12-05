@@ -43,6 +43,8 @@ kubectl -n identity-hub create secret generic identity-hub-secrets \
 
 `MONGO_URI` should be a URI for the managed MongoDB service. It is shared by the services, which select their own database using `MONGO_DB`. Kafka broker credentials are not configured by these services; use a broker endpoint reachable from the cluster.
 
+SMTP host, port, and sender address are configured in `identity-hub-notification-config` for notification-service only. Add `SMTP_USERNAME` and `SMTP_PASSWORD` to the `identity-hub-secrets` Secret when SMTP authentication is required.
+
 Create the TLS Secret referenced by the Ingress using your certificate and key:
 
 ```sh

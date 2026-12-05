@@ -271,7 +271,7 @@ func (h *AuthHandler) ResendVerification(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.ResendVerification(req.Email); err != nil {
+	if err := h.authService.ResendVerification(req.Email, c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID")); err != nil {
 		var deliveryErr *services.EmailDeliveryError
 		if errors.As(err, &deliveryErr) {
 			h.logger.Error("Verification email delivery failed", zap.Error(deliveryErr))
@@ -291,7 +291,7 @@ func (h *AuthHandler) RequestPasswordReset(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.RequestPasswordReset(req.Email); err != nil {
+	if err := h.authService.RequestPasswordReset(req.Email, c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID")); err != nil {
 		var deliveryErr *services.EmailDeliveryError
 		if errors.As(err, &deliveryErr) {
 			h.logger.Error("Password reset email delivery failed", zap.Error(deliveryErr))

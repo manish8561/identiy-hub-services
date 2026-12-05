@@ -2,6 +2,12 @@ package models
 
 import "time"
 
+const (
+	EventTypeAccountActionEmail     = "account.action_email.v1"
+	AccountEmailActionVerify        = "verify_email"
+	AccountEmailActionPasswordReset = "password_reset"
+)
+
 type UserEvent struct {
 	EventID       string    `json:"event_id"`
 	EventType     string    `json:"event_type"`
@@ -21,6 +27,10 @@ type AccountNotificationEvent struct {
 	CorrelationID string    `json:"correlation_id,omitempty"`
 	UserID        string    `json:"user_id"`
 	Status        string    `json:"status,omitempty"`
+	Email         string    `json:"email,omitempty"`
+	Name          string    `json:"name,omitempty"`
+	Action        string    `json:"action,omitempty"`
+	ActionURL     string    `json:"action_url,omitempty"`
 }
 
 type Preference struct {

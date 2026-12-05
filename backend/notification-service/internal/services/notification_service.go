@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -119,12 +121,57 @@ func (s *NotificationService) HandleAccountNotification(ctx context.Context, eve
 	if event.EventID == "" || event.UserID == "" {
 		return errors.New("invalid account notification event")
 	}
+	if event.EventType == models.EventTypeAccountActionEmail {
+		return s.HandleAccountActionEmail(ctx, event)
+	}
 
 	title, message, err := accountNotificationContent(event)
 	if err != nil {
 		return err
 	}
 	return s.createInAppNotification(ctx, event.EventID, event.EventType, event.UserID, title, message, event.Timestamp)
+}
+
+func (s *NotificationService) HandleAccountActionEmail(ctx context.Context, event models.AccountNotificationEvent) error {
+	event.EventID = strings.TrimSpace(event.EventID)
+	event.EventType = strings.TrimSpace(event.EventType)
+	event.UserID = strings.TrimSpace(event.UserID)
+	event.Email = strings.TrimSpace(event.Email)
+	event.ActionURL = strings.TrimSpace(event.ActionURL)
+	if event.EventType != models.EventTypeAccountActionEmail || event.EventID == "" || event.UserID == "" || event.Email == "" {
+		return errors.New("invalid account action email event")
+	}
+	link, err := url.ParseRequestURI(event.ActionURL)
+	if err != nil || (link.Scheme != "http" && link.Scheme != "https") || link.Host == "" {
+		return errors.New("account action email has an invalid action URL")
+	}
+
+	var subject, action string
+	switch event.Action {
+	case models.AccountEmailActionVerify:
+		subject, action = "Verify your email address", "verify your email address"
+	case models.AccountEmailActionPasswordReset:
+		subject, action = "Reset your password", "reset your password"
+	default:
+		return errors.New("unsupported account action email")
+	}
+
+	_, shouldDeliver, err := s.ensureDeliveryRecord(ctx, event.EventID, event.UserID, event.Action)
+	if err != nil || !shouldDeliver {
+		return err
+	}
+	name := strings.TrimSpace(event.Name)
+	if name == "" {
+		name = "there"
+	}
+	body := fmt.Sprintf(
+		"Hello %s,\n\nUse the following link to %s:\n%s\n\nThis link expires soon. If you did not request this, you can ignore this email.\n",
+		name, action, event.ActionURL,
+	)
+	if err := s.deliverEmail(ctx, event.EventID, event.Email, subject, body); err != nil {
+		return err
+	}
+	return nil
 }
 
 func accountNotificationContent(event models.AccountNotificationEvent) (string, string, error) {
@@ -171,10 +218,14 @@ func (s *NotificationService) createInAppNotification(
 }
 
 func (s *NotificationService) ensureRecord(ctx context.Context, event models.UserEvent) (models.Record, bool, error) {
+	return s.ensureDeliveryRecord(ctx, event.EventID, event.UserID, "welcome")
+}
+
+func (s *NotificationService) ensureDeliveryRecord(ctx context.Context, eventID, userID, notificationType string) (models.Record, bool, error) {
 	now := time.Now().UTC()
 	record := models.Record{
-		ID: primitive.NewObjectID().Hex(), EventID: event.EventID, UserID: event.UserID,
-		Type: "welcome", Channel: "email", Status: "queued", CreatedAt: now,
+		ID: primitive.NewObjectID().Hex(), EventID: eventID, UserID: userID,
+		Type: notificationType, Channel: "email", Status: "queued", CreatedAt: now,
 		UpdatedAt: now, ExpireAt: now.Add(90 * 24 * time.Hour),
 	}
 	created, err := s.repository.CreateRecord(ctx, record)
@@ -182,7 +233,7 @@ func (s *NotificationService) ensureRecord(ctx context.Context, event models.Use
 		return models.Record{}, false, err
 	}
 	if !created {
-		existing, getErr := s.repository.GetRecord(ctx, event.EventID)
+		existing, getErr := s.repository.GetRecord(ctx, eventID)
 		if getErr != nil {
 			return models.Record{}, false, getErr
 		}
@@ -195,12 +246,21 @@ func (s *NotificationService) ensureRecord(ctx context.Context, event models.Use
 }
 
 func (s *NotificationService) deliverWelcome(ctx context.Context, event models.UserEvent) error {
+	name := strings.TrimSpace(event.Name)
+	if name == "" {
+		name = "there"
+	}
+	body := fmt.Sprintf("Hello %s,\n\nWelcome! Your account is ready.\n", name)
+	return s.deliverEmail(ctx, event.EventID, event.Email, "Welcome", body)
+}
+
+func (s *NotificationService) deliverEmail(ctx context.Context, eventID, recipient, subject, body string) error {
 	var err error
 	if s.email == nil {
 		err = errors.New("email sender is unavailable")
 	} else {
 		for attempt := 0; attempt < 3; attempt++ {
-			err = s.email.SendWelcome(ctx, event.Email, event.Name)
+			err = s.email.Send(ctx, recipient, subject, body)
 			if err == nil || ctx.Err() != nil {
 				break
 			}
@@ -214,8 +274,11 @@ func (s *NotificationService) deliverWelcome(ctx context.Context, event models.U
 		}
 	}
 	if err != nil {
-		_ = s.repository.UpdateRecord(ctx, event.EventID, "failed", "delivery failed")
-		return nil
+		updateErr := s.repository.UpdateRecord(ctx, eventID, "failed", "delivery failed")
+		return errors.Join(fmt.Errorf("send email: %w", err), updateErr)
 	}
-	return s.repository.UpdateRecord(ctx, event.EventID, "sent", "")
+	if err := s.repository.UpdateRecord(ctx, eventID, "sent", ""); err != nil {
+		return fmt.Errorf("record email delivery: %w", err)
+	}
+	return nil
 }

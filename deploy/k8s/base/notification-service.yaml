@@ -22,6 +22,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: identity-hub-config
+            - configMapRef:
+                name: identity-hub-notification-config
           env:
             - name: PORT
               value: "8083"

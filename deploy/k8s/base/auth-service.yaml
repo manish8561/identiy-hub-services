@@ -37,18 +37,6 @@ spec:
                 secretKeyRef:
                   name: identity-hub-secrets
                   key: JWT_SECRET
-            - name: SMTP_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: identity-hub-secrets
-                  key: SMTP_USERNAME
-                  optional: true
-            - name: SMTP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: identity-hub-secrets
-                  key: SMTP_PASSWORD
-                  optional: true
             - name: KAFKA_CLIENT_ID
               value: auth-service
             - name: KAFKA_TOPIC_ACCOUNT_NOTIFICATIONS

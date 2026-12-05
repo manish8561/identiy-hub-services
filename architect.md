@@ -159,7 +159,7 @@ flowchart TD
 ## Operational notes
 
 - Browser sessions use HttpOnly cookies; no token is stored in localStorage. Each cookie maps to an active `auth_db.user_sessions` record until logout, refresh, a security-sensitive account change, or expiration.
-- Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM` for account verification and password-reset emails; `FRONTEND_URL` defines the public origin used in email links.
+- Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM` on notification-service for account verification and password-reset emails; auth-service publishes email requests through Kafka, and `FRONTEND_URL` defines the public origin used in email links.
 - Admin role/status changes and account deletions are applied in Auth Service and propagated to user profiles through Kafka. User Service also checks active account/session state on protected requests.
 - Kafka keeps the services loosely coupled and resilient to async propagation
 - User and notification consumers use bounded retries and service-specific DLQ topics; auth registration writes pending lifecycle events for reconciliation after Kafka outages.

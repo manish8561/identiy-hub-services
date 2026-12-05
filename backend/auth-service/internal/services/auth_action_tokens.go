@@ -98,7 +98,7 @@ func (s *AuthService) VerifyEmail(token string, identifiers ...string) error {
 	return s.publishAccountNotification(ctx, user.ID, models.EventTypeAccountEmailVerified, "", identifiers...)
 }
 
-func (s *AuthService) ResendVerification(email string) error {
+func (s *AuthService) ResendVerification(email string, identifiers ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var user models.User
@@ -111,10 +111,10 @@ func (s *AuthService) ResendVerification(email string) error {
 	if err != nil {
 		return fmt.Errorf("load account for email verification: %w", err)
 	}
-	return s.issueActionEmail(ctx, user, actionTokenEmailVerification)
+	return s.issueActionEmail(ctx, user, actionTokenEmailVerification, identifiers...)
 }
 
-func (s *AuthService) RequestPasswordReset(email string) error {
+func (s *AuthService) RequestPasswordReset(email string, identifiers ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var user models.User
@@ -127,7 +127,7 @@ func (s *AuthService) RequestPasswordReset(email string) error {
 	if err != nil {
 		return fmt.Errorf("load account for password reset: %w", err)
 	}
-	return s.issueActionEmail(ctx, user, actionTokenPasswordReset)
+	return s.issueActionEmail(ctx, user, actionTokenPasswordReset, identifiers...)
 }
 
 func (s *AuthService) ResetPassword(token, newPassword string, identifiers ...string) error {
@@ -312,7 +312,7 @@ func (s *AuthService) UpdateUserByAdmin(adminID, userID string, request models.A
 		return err
 	}
 	if emailChanged {
-		if err := s.issueActionEmail(ctx, user, actionTokenEmailVerification); err != nil {
+		if err := s.issueActionEmail(ctx, user, actionTokenEmailVerification, identifiers...); err != nil {
 			return fmt.Errorf("email changed but verification email failed: %w", err)
 		}
 	}
@@ -452,7 +452,7 @@ func (s *AuthService) UpdateOwnProfile(token, name, email, currentPassword strin
 		return emailChanged, err
 	}
 	if emailChanged {
-		if err := s.issueActionEmail(ctx, user, actionTokenEmailVerification); err != nil {
+		if err := s.issueActionEmail(ctx, user, actionTokenEmailVerification, identifiers...); err != nil {
 			return true, fmt.Errorf("email changed but verification email failed: %w", err)
 		}
 	}
@@ -468,28 +468,47 @@ func (s *AuthService) UpdateOwnProfile(token, name, email, currentPassword strin
 	return emailChanged, nil
 }
 
-func (s *AuthService) issueActionEmail(ctx context.Context, user models.User, purpose string) error {
-	if s.emailSender == nil {
-		return errors.New("transactional email sender is not configured")
+func (s *AuthService) issueActionEmail(ctx context.Context, user models.User, purpose string, identifiers ...string) error {
+	if s.publisher == nil {
+		return &EmailDeliveryError{Err: errors.New("account email publisher is not configured")}
 	}
 	rawToken, err := s.createActionToken(ctx, user.ID, purpose)
 	if err != nil {
 		return err
 	}
 
-	var subject, action, route string
+	var action, route string
 	switch purpose {
 	case actionTokenEmailVerification:
-		subject, action, route = "Verify your email address", "verify your email address", "/verify-email"
+		action, route = models.AccountEmailActionVerify, "/verify-email"
 	case actionTokenPasswordReset:
-		subject, action, route = "Reset your password", "reset your password", "/reset-password"
+		action, route = models.AccountEmailActionPasswordReset, "/reset-password"
 	default:
 		return errors.New("unsupported account email action")
 	}
 	link := s.frontendURL + route + "?token=" + url.QueryEscape(rawToken)
-	body := fmt.Sprintf("Hello %s,\n\nUse the following link to %s:\n%s\n\nThis link expires soon. If you did not request this, you can ignore this email.\n", user.Name, action, link)
-	if err := s.emailSender.Send(ctx, user.Email, subject, body); err != nil {
-		return &EmailDeliveryError{Err: err}
+	traceID := ""
+	correlationID := ""
+	if len(identifiers) > 0 {
+		traceID = identifiers[0]
+	}
+	if len(identifiers) > 1 {
+		correlationID = identifiers[1]
+	}
+	event := models.AccountNotificationEvent{
+		EventID:       primitive.NewObjectID().Hex(),
+		EventType:     models.EventTypeAccountActionEmail,
+		Timestamp:     time.Now().UTC(),
+		TraceID:       traceID,
+		CorrelationID: correlationID,
+		UserID:        user.ID,
+		Email:         user.Email,
+		Name:          user.Name,
+		Action:        action,
+		ActionURL:     link,
+	}
+	if err := s.publisher.PublishAccountNotification(ctx, event); err != nil {
+		return &EmailDeliveryError{Err: fmt.Errorf("queue account email: %w", err)}
 	}
 	return nil
 }

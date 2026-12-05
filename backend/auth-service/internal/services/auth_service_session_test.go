@@ -51,7 +51,7 @@ func TestLoginPersistsSession(t *testing.T) {
 	})
 }
 
-func TestRegisterCreatesUnverifiedAccountAndSendsVerificationEmail(t *testing.T) {
+func TestRegisterCreatesUnverifiedAccountAndQueuesVerificationEmail(t *testing.T) {
 	mt := mtest.New(t, mtest.NewOptions().ClientType(mtest.Mock))
 	mt.Run("register persists a session", func(mt *mtest.T) {
 		mt.AddMockResponses(
@@ -64,13 +64,12 @@ func TestRegisterCreatesUnverifiedAccountAndSendsVerificationEmail(t *testing.T)
 		)
 
 		jwtService := services.NewJWTService(config.NewJWTConfig(sessionTestJWTSecret))
-		sender := &testEmailSender{}
+		publisher := &recordingUserEventPublisher{}
 		authService := services.NewAuthServiceWithDependencies(
 			config.NewMongoDBConfigFromDatabase(mt.DB),
 			jwtService,
+			publisher,
 			nil,
-			nil,
-			sender,
 			"https://app.example.test",
 		)
 
@@ -83,21 +82,32 @@ func TestRegisterCreatesUnverifiedAccountAndSendsVerificationEmail(t *testing.T)
 		require.NoError(t, err)
 		require.Empty(t, response.Token)
 		require.Contains(t, response.Message, "verify")
-		require.Equal(t, "register@example.com", sender.recipient)
-		require.Contains(t, sender.body, "https://app.example.test/verify-email?token=")
+		require.Len(t, publisher.accountNotifications, 1)
+		require.Equal(t, models.EventTypeAccountActionEmail, publisher.accountNotifications[0].EventType)
+		require.Equal(t, "register@example.com", publisher.accountNotifications[0].Email)
+		require.Equal(t, models.AccountEmailActionVerify, publisher.accountNotifications[0].Action)
+		require.Contains(t, publisher.accountNotifications[0].ActionURL, "https://app.example.test/verify-email?token=")
 	})
 }
 
-type testEmailSender struct {
-	recipient string
-	subject   string
-	body      string
+type recordingUserEventPublisher struct {
+	accountNotifications []models.AccountNotificationEvent
 }
 
-func (s *testEmailSender) Send(_ context.Context, recipient, subject, body string) error {
-	s.recipient = recipient
-	s.subject = subject
-	s.body = body
+func (*recordingUserEventPublisher) PublishUserCreated(context.Context, models.UserEvent) error {
+	return nil
+}
+
+func (*recordingUserEventPublisher) PublishUserUpdated(context.Context, models.UserEvent) error {
+	return nil
+}
+
+func (*recordingUserEventPublisher) PublishUserDeleted(context.Context, models.UserEvent) error {
+	return nil
+}
+
+func (p *recordingUserEventPublisher) PublishAccountNotification(_ context.Context, event models.AccountNotificationEvent) error {
+	p.accountNotifications = append(p.accountNotifications, event)
 	return nil
 }
 

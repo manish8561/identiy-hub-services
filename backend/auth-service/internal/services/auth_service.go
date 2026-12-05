@@ -22,7 +22,6 @@ type AuthService struct {
 	jwtService  *JWTService
 	sessions    SessionStore
 	publisher   UserEventPublisher
-	emailSender EmailSender
 	frontendURL string
 }
 
@@ -67,7 +66,7 @@ func NewAuthService(mongoConfig *config.MongoDBConfig, jwtService *JWTService, p
 
 // NewAuthServiceWithSessionStore creates an AuthService with an explicit session store.
 func NewAuthServiceWithSessionStore(mongoConfig *config.MongoDBConfig, jwtService *JWTService, publisher UserEventPublisher, sessions SessionStore) *AuthService {
-	return NewAuthServiceWithDependencies(mongoConfig, jwtService, publisher, sessions, nil, "")
+	return NewAuthServiceWithDependencies(mongoConfig, jwtService, publisher, sessions, "")
 }
 
 func NewAuthServiceWithDependencies(
@@ -75,7 +74,6 @@ func NewAuthServiceWithDependencies(
 	jwtService *JWTService,
 	publisher UserEventPublisher,
 	sessions SessionStore,
-	emailSender EmailSender,
 	frontendURL string,
 ) *AuthService {
 	return &AuthService{
@@ -83,7 +81,6 @@ func NewAuthServiceWithDependencies(
 		jwtService:  jwtService,
 		sessions:    sessions,
 		publisher:   publisher,
-		emailSender: emailSender,
 		frontendURL: frontendURL,
 	}
 }
@@ -267,7 +264,7 @@ func (s *AuthService) Register(req models.RegisterRequest, identifiers ...string
 		return nil, err
 	}
 
-	if err := s.issueActionEmail(ctx, newUser, actionTokenEmailVerification); err != nil {
+	if err := s.issueActionEmail(ctx, newUser, actionTokenEmailVerification, traceID, correlationID); err != nil {
 		return nil, fmt.Errorf("send verification email: %w", err)
 	}
 

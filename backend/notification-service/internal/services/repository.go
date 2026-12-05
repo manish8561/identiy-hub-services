@@ -23,5 +23,5 @@ type Repository interface {
 }
 
 type EmailSender interface {
-	SendWelcome(context.Context, string, string) error
+	Send(context.Context, string, string, string) error
 }

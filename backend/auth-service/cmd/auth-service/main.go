@@ -72,13 +72,6 @@ func main() {
 		log.Error("Failed to initialize user session indexes", zap.Error(err))
 		os.Exit(1)
 	}
-	emailSender := services.NewSMTPEmailSender(
-		cfg.SMTPHost,
-		cfg.SMTPPort,
-		cfg.SMTPUsername,
-		cfg.SMTPPassword,
-		cfg.EmailFrom,
-	)
 	cancelIndex()
 	log.Info("User session collection initialized")
 
@@ -114,7 +107,6 @@ func main() {
 		jwtService,
 		userEventPublisher,
 		sessionStore,
-		emailSender,
 		cfg.FrontendURL,
 	)
 	indexCtx, cancelIndex = context.WithTimeout(context.Background(), 10*time.Second)

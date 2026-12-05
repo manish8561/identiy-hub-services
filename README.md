@@ -101,7 +101,7 @@ Notes:
 
 Uses `deploy/docker-compose.prod.yml` with secrets from a root `.env` file. Only the API gateway and frontend are published; MongoDB, Kafka, and the auth, user, and notification services stay on the Docker network.
 
-Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM` in `.env` for verification and password-reset email delivery. Set `FRONTEND_URL` to the public frontend origin (for example `https://identity.example.com`) so email links resolve correctly. The local Compose stack can use the same SMTP variables.
+Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM` in `.env` for email delivery by notification-service. Auth-service publishes verification and password-reset email requests through Kafka; set `FRONTEND_URL` to the public frontend origin (for example `https://identity.example.com`) so action links resolve correctly. The local Compose stack can use the same SMTP variables.
 
 1. **Deploy (recommended)**:
 
@@ -225,7 +225,7 @@ The authentication service and Angular app support the full account lifecycle:
 - **Administrator controls**: Admins can view and edit user profiles and roles, suspend or reactivate customer accounts, and delete customer accounts. Role changes and suspensions revoke active sessions. Admins cannot manage their own account, suspend or delete other admins, or demote the last active administrator.
 - **Immediate access enforcement**: Protected user-service requests check the synchronized account state and active session, so suspension, email-verification requirements, and session revocation apply without waiting solely for Kafka synchronization.
 
-Verification and password-reset email delivery requires SMTP configuration. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM`, and configure `FRONTEND_URL` with the public frontend origin. See [.env.example](.env.example) for the available settings.
+Verification and password-reset email delivery requires SMTP configuration on notification-service. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM`, and configure `FRONTEND_URL` on auth-service with the public frontend origin. Auth-service queues transactional email requests via Kafka. See [.env.example](.env.example) for the available settings.
 
 ### Why Centralized Documentation?
 

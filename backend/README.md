@@ -53,9 +53,9 @@ Admin accounts must be provisioned through a trusted operational process; users 
 - `GET /api/notifications/in-app/unread-count` - Get the unread count
 - `PATCH /api/notifications/in-app/:id/read` - Mark one of the current user's notifications read
 - `PUT /api/notifications/in-app/read-all` - Mark all of the current user's notifications read
-- **Events**: Consumes `user.created.v1` for the welcome email and account-created notification, plus `account.notifications.v1` for email verification, password changes/resets, profile/email changes, and role/status updates. Event IDs make notification creation idempotent on redelivery.
+- **Events**: Consumes `user.created.v1` for the welcome email and account-created notification, plus `account.notifications.v1` for transactional verification/reset emails and account notifications. Event IDs make delivery and notification creation idempotent on redelivery.
 - **Retention**: Email delivery history expires after 90 days. A cancellable daily service job deletes in-app notifications older than six months.
-- **Email configuration**: Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM`. These values are not committed; attempted delivery without SMTP configuration is recorded as failed.
+- **Email configuration**: Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM` on notification-service. These values are not committed; attempted delivery without SMTP configuration is recorded as failed.
 
 ### 4. API Gateway (`api-gateway`)
 
@@ -90,7 +90,7 @@ Sessions use an **HttpOnly cookie** named `access_token` containing a JWT. The b
 
 Each issued cookie has a corresponding `auth_db.user_sessions` document keyed by the JWT session ID (`jti`). Session documents store the user ID, creation and expiration times, and an optional revocation time; the bearer token itself is never persisted. Auth validation checks that the session is active. Logout and refresh revoke the replaced session, account deletion revokes all of the user's sessions, and MongoDB's TTL index removes expired session documents. Existing cookies issued before this change have no session ID and must sign in again after deployment.
 
-New self-registered accounts must verify their email before signing in. Legacy accounts without the `emailVerified` field remain verified and are marked verified at auth-service startup. Password reset and email verification use expiring, single-use, hashed tokens sent through SMTP. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM` on auth-service, and set `FRONTEND_URL` to the public frontend origin so emailed links return to the correct app. User-service checks both synced account status and the active session record, so suspended/revoked sessions are rejected immediately.
+New self-registered accounts must verify their email before signing in. Legacy accounts without the `emailVerified` field remain verified and are marked verified at auth-service startup. Password reset and email verification use expiring, single-use, hashed tokens; auth-service publishes the resulting email requests to Kafka for notification-service to send. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM` on notification-service, and set `FRONTEND_URL` on auth-service to the public frontend origin so emailed links return to the correct app. User-service checks both synced account status and the active session record, so suspended/revoked sessions are rejected immediately.
 
 | Setting         | Env var            | Default                                       |
 | --------------- | ------------------ | --------------------------------------------- |

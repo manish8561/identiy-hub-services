@@ -129,8 +129,11 @@ func copyResponseHeaders(dst, src nethttp.Header) {
 // RegisterHealthEndpoints registers health check endpoints
 func RegisterHealthEndpoints(srv *http.Server) {
 	srv.HandleFunc("/health", func(w nethttp.ResponseWriter, r *nethttp.Request) {
-		w.WriteHeader(200)
-		w.Write([]byte("ok"))
+		w.WriteHeader(nethttp.StatusOK)
+		w.Write([]byte(`{
+  "status": "healthy",
+  "service": "api-gateway"
+}`))
 	})
 
 	srv.HandleFunc("/api/auth/health", func(w nethttp.ResponseWriter, r *nethttp.Request) {

@@ -44,7 +44,6 @@ func TestPendingRegistrationEventRemainsAfterPublishFailure(t *testing.T) {
 			nil,
 			publisher,
 			nil,
-			nil,
 			"",
 		)
 

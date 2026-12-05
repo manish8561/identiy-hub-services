@@ -130,12 +130,18 @@ func (r *memoryRepository) DeleteExpiredInAppNotifications(_ context.Context, cu
 }
 
 type recordingEmailSender struct {
-	calls int
-	err   error
+	calls     int
+	recipient string
+	subject   string
+	body      string
+	err       error
 }
 
-func (s *recordingEmailSender) SendWelcome(context.Context, string, string) error {
+func (s *recordingEmailSender) Send(_ context.Context, recipient, subject, body string) error {
 	s.calls++
+	s.recipient = recipient
+	s.subject = subject
+	s.body = body
 	return s.err
 }
 
@@ -186,14 +192,75 @@ func TestHandleUserCreatedRetriesAndRecordsFailure(t *testing.T) {
 	sender := &recordingEmailSender{err: errors.New("smtp unavailable")}
 	service := NewNotificationService(repository, sender)
 
-	if err := service.HandleUserCreated(context.Background(), testEvent()); err != nil {
-		t.Fatal(err)
+	if err := service.HandleUserCreated(context.Background(), testEvent()); err == nil {
+		t.Fatal("expected delivery failure")
 	}
 	if sender.calls != 3 {
 		t.Fatalf("expected three bounded attempts, got %d", sender.calls)
 	}
 	if got := repository.records["event-1"].Status; got != "failed" {
 		t.Fatalf("expected failed status, got %q", got)
+	}
+}
+
+func TestHandleAccountActionEmailSendsAndDeduplicates(t *testing.T) {
+	repository := newMemoryRepository()
+	sender := &recordingEmailSender{}
+	service := NewNotificationService(repository, sender)
+	event := models.AccountNotificationEvent{
+		EventID: "verify-email-1", EventType: models.EventTypeAccountActionEmail,
+		UserID: "user-1", Email: "user@example.com", Name: "Ada",
+		Action: models.AccountEmailActionVerify, ActionURL: "https://app.example.test/verify-email?token=abc",
+	}
+
+	for range 2 {
+		if err := service.HandleAccountNotification(context.Background(), event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if sender.calls != 1 {
+		t.Fatalf("expected one email send after duplicate event, got %d", sender.calls)
+	}
+	if sender.recipient != event.Email || sender.subject != "Verify your email address" {
+		t.Fatalf("unexpected email destination or subject: %+v", sender)
+	}
+	if !strings.Contains(sender.body, event.ActionURL) || !strings.Contains(sender.body, "Hello Ada") {
+		t.Fatalf("email body does not contain action details: %q", sender.body)
+	}
+	if got := repository.records[event.EventID].Status; got != "sent" {
+		t.Fatalf("expected sent status, got %q", got)
+	}
+	if len(repository.inApp) != 0 {
+		t.Fatalf("action email event should not create in-app notification, got %d", len(repository.inApp))
+	}
+}
+
+func TestHandleAccountActionEmailRejectsInvalidLink(t *testing.T) {
+	service := NewNotificationService(newMemoryRepository(), &recordingEmailSender{})
+	event := models.AccountNotificationEvent{
+		EventID: "reset-1", EventType: models.EventTypeAccountActionEmail,
+		UserID: "user-1", Email: "user@example.com",
+		Action: models.AccountEmailActionPasswordReset, ActionURL: "javascript:alert(1)",
+	}
+	if err := service.HandleAccountNotification(context.Background(), event); err == nil {
+		t.Fatal("expected invalid action URL error")
+	}
+}
+
+func TestHandleAccountActionEmailSendsPasswordReset(t *testing.T) {
+	sender := &recordingEmailSender{}
+	service := NewNotificationService(newMemoryRepository(), sender)
+	event := models.AccountNotificationEvent{
+		EventID: "password-reset-1", EventType: models.EventTypeAccountActionEmail,
+		UserID: "user-1", Email: "user@example.com",
+		Action: models.AccountEmailActionPasswordReset, ActionURL: "https://app.example.test/reset-password?token=abc",
+	}
+
+	if err := service.HandleAccountNotification(context.Background(), event); err != nil {
+		t.Fatal(err)
+	}
+	if sender.subject != "Reset your password" || !strings.Contains(sender.body, event.ActionURL) {
+		t.Fatalf("unexpected password reset email: %+v", sender)
 	}
 }
 
