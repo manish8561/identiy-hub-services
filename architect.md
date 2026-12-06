@@ -139,7 +139,7 @@ flowchart TD
 ### Notification Service
 
 - Stores notification preferences, email delivery history, and the in-app inbox
-- Consumes `user.created.v1` and sends a welcome email when enabled
+- Consumes `user.created.v1`, sends a welcome email when enabled, and notifies active administrators of new registrations
 - Consumes account events from `account.notifications.v1` and persists user-scoped in-app notifications
 - Exposes recent notifications, unread count, mark-one-read, and mark-all-read APIs through the gateway
 - Deletes in-app notifications older than six months using a cancellable daily scheduler

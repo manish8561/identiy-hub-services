@@ -187,6 +187,35 @@ func TestHandleUserCreatedSendsOnceForDuplicateEvent(t *testing.T) {
 	}
 }
 
+func TestHandleUserCreatedNotifiesAdminsOncePerRecipient(t *testing.T) {
+	repository := newMemoryRepository()
+	service := NewNotificationService(repository, &recordingEmailSender{})
+	event := testEvent()
+	event.AdminUserIDs = []string{"admin-1", "admin-2", "admin-1", event.UserID, ""}
+
+	for range 2 {
+		if err := service.HandleUserCreated(context.Background(), event); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, adminID := range []string{"admin-1", "admin-2"} {
+		notification, exists := repository.inApp[event.EventID+":"+adminID]
+		if !exists {
+			t.Fatalf("expected registration notification for %s", adminID)
+		}
+		if notification.UserID != adminID || notification.Title != "New user registered" {
+			t.Fatalf("unexpected admin notification: %+v", notification)
+		}
+		if !strings.Contains(notification.Message, event.Name) || !strings.Contains(notification.Message, event.Email) {
+			t.Fatalf("notification does not identify the new user: %q", notification.Message)
+		}
+	}
+	if got := len(repository.inApp); got != 3 {
+		t.Fatalf("expected one welcome notification and two admin notifications, got %d", got)
+	}
+}
+
 func TestHandleUserCreatedRetriesAndRecordsFailure(t *testing.T) {
 	repository := newMemoryRepository()
 	sender := &recordingEmailSender{err: errors.New("smtp unavailable")}

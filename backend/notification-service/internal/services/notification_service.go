@@ -100,6 +100,27 @@ func (s *NotificationService) HandleUserCreated(ctx context.Context, event model
 	if err := s.createInAppNotification(ctx, event.EventID, event.EventType, event.UserID, "Welcome", message, event.Timestamp); err != nil {
 		return err
 	}
+	adminMessage := "A new user has registered."
+	if name := strings.TrimSpace(event.Name); name != "" {
+		adminMessage = fmt.Sprintf("%s (%s) has registered.", name, event.Email)
+	}
+	for _, adminID := range event.AdminUserIDs {
+		adminID = strings.TrimSpace(adminID)
+		if adminID == "" || adminID == event.UserID {
+			continue
+		}
+		if err := s.createInAppNotification(
+			ctx,
+			event.EventID+":"+adminID,
+			event.EventType,
+			adminID,
+			"New user registered",
+			adminMessage,
+			event.Timestamp,
+		); err != nil {
+			return err
+		}
+	}
 	preference, err := s.repository.GetPreference(ctx, event.UserID)
 	if err != nil {
 		return err

@@ -17,6 +17,7 @@ func TestRegistrationUserDocumentContainsPendingEvent(t *testing.T) {
 	event := models.UserEvent{
 		EventID: "event-1", EventType: models.EventTypeUserCreated, UserID: "user-1",
 		TraceID: "0123456789abcdef0123456789abcdef", CorrelationID: "correlation-1",
+		AdminUserIDs: []string{"admin-1", "admin-2"},
 	}
 	document, err := registrationUserDocument(models.User{ID: "user-1", Email: "user@example.test"}, event)
 	require.NoError(t, err)

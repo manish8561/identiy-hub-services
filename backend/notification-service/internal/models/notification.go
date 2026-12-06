@@ -17,6 +17,7 @@ type UserEvent struct {
 	UserID        string    `json:"user_id"`
 	Email         string    `json:"email"`
 	Name          string    `json:"name"`
+	AdminUserIDs  []string  `json:"admin_user_ids,omitempty"`
 }
 
 type AccountNotificationEvent struct {

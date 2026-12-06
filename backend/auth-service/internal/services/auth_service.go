@@ -222,6 +222,31 @@ func (s *AuthService) Register(req models.RegisterRequest, identifiers ...string
 		return nil, errors.New("user already exists")
 	}
 
+	adminCursor, err := collection.Find(ctx, bson.M{
+		"role":   "admin",
+		"status": bson.M{"$ne": "suspended"},
+	}, options.Find().SetProjection(bson.M{"_id": 1}))
+	if err != nil {
+		return nil, fmt.Errorf("find active administrators for registration notification: %w", err)
+	}
+	var admins []struct {
+		ID string `bson:"_id"`
+	}
+	if err := adminCursor.All(ctx, &admins); err != nil {
+		decodeErr := fmt.Errorf("decode administrators for registration notification: %w", err)
+		if closeErr := adminCursor.Close(ctx); closeErr != nil {
+			return nil, errors.Join(decodeErr, fmt.Errorf("close administrator cursor: %w", closeErr))
+		}
+		return nil, decodeErr
+	}
+	if err := adminCursor.Close(ctx); err != nil {
+		return nil, fmt.Errorf("close administrator cursor: %w", err)
+	}
+	adminUserIDs := make([]string, 0, len(admins))
+	for _, admin := range admins {
+		adminUserIDs = append(adminUserIDs, admin.ID)
+	}
+
 	// Hash password
 	hashedPassword, err := password.Hash(req.Password)
 	if err != nil {
@@ -253,6 +278,7 @@ func (s *AuthService) Register(req models.RegisterRequest, identifiers ...string
 		Status:        newUser.Status,
 		Role:          newUser.Role,
 		EmailVerified: boolPointer(newUser.EmailVerified),
+		AdminUserIDs:  adminUserIDs,
 	}
 	registrationDocument, err := registrationUserDocument(newUser, event)
 	if err != nil {

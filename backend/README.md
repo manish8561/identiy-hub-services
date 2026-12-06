@@ -53,7 +53,7 @@ Admin accounts must be provisioned through a trusted operational process; users 
 - `GET /api/notifications/in-app/unread-count` - Get the unread count
 - `PATCH /api/notifications/in-app/:id/read` - Mark one of the current user's notifications read
 - `PUT /api/notifications/in-app/read-all` - Mark all of the current user's notifications read
-- **Events**: Consumes `user.created.v1` for the welcome email and account-created notification, plus `account.notifications.v1` for transactional verification/reset emails and account notifications. Event IDs make delivery and notification creation idempotent on redelivery.
+- **Events**: Consumes `user.created.v1` for the registrant's welcome email and in-app notification. The event also includes active administrator IDs so each admin receives an in-app registration notice. The service consumes `account.notifications.v1` for transactional verification/reset emails and account notifications. Event IDs make delivery and notification creation idempotent on redelivery.
 - **Retention**: Email delivery history expires after 90 days. A cancellable daily service job deletes in-app notifications older than six months.
 - **Email configuration**: Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM` on notification-service. These values are not committed; attempted delivery without SMTP configuration is recorded as failed.
 

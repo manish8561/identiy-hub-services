@@ -58,6 +58,9 @@ func TestRegisterCreatesUnverifiedAccountAndQueuesVerificationEmail(t *testing.T
 			mtest.CreateCursorResponse(0, mt.DB.Name()+".auth_users", mtest.FirstBatch, bson.D{
 				{Key: "n", Value: 0},
 			}),
+			mtest.CreateCursorResponse(0, mt.DB.Name()+".auth_users", mtest.FirstBatch, bson.D{
+				{Key: "_id", Value: "admin-1"},
+			}),
 			bson.D{{Key: "ok", Value: 1}, {Key: "n", Value: 1}},
 			bson.D{{Key: "ok", Value: 1}, {Key: "n", Value: 1}},
 			bson.D{{Key: "ok", Value: 1}, {Key: "n", Value: 1}},
