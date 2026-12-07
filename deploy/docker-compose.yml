@@ -1,3 +1,6 @@
+# Start the local stack from the repository root with its root .env:
+# docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
+
 services:
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.139.0
@@ -20,9 +23,9 @@ services:
     ports:
       - "27017:27017"
     environment:
-      - MONGO_INITDB_ROOT_USERNAME=admin
-      - MONGO_INITDB_ROOT_PASSWORD=password
-      - MONGO_INITDB_DATABASE=auth_db
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME:-}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD:-}
+      - MONGO_INITDB_DATABASE=${MONGO_INITDB_DATABASE:-}
       - GLIBC_TUNABLES=glibc.pthread.rseq=1
     volumes:
       # Bumped name so a fresh volume is used after Mongo major upgrades (avoids FCV mismatch with old data).
@@ -65,9 +68,9 @@ services:
       - "8081:8081"
     environment:
       - PORT=8081
-      - MONGO_URI=mongodb://admin:password@mongodb:27017
+      - MONGO_URI=${MONGO_URI:-}
       - MONGO_DB=auth_db
-      - JWT_SECRET=your-super-secret-jwt-key
+      - JWT_SECRET=${JWT_SECRET:-}
       - FRONTEND_URL=http://localhost:8085
       - COOKIE_SECURE=false
       - COOKIE_SAME_SITE=Lax
@@ -104,9 +107,9 @@ services:
       - "8082:8082"
     environment:
       - PORT=8082
-      - MONGO_URI=mongodb://admin:password@mongodb:27017
+      - MONGO_URI=${MONGO_URI:-}
       - MONGO_DB=user_db
-      - JWT_SECRET=your-super-secret-jwt-key
+      - JWT_SECRET=${JWT_SECRET:-}
       - ALLOWED_ORIGINS=http://localhost:4200,http://localhost:8085
       - KAFKA_BROKERS=kafka:9092
       - KAFKA_CLIENT_ID=user-service
@@ -141,9 +144,9 @@ services:
       - "8083:8083"
     environment:
       - PORT=8083
-      - MONGO_URI=mongodb://admin:password@mongodb:27017
+      - MONGO_URI=${MONGO_URI:-}
       - MONGO_DB=notification_db
-      - JWT_SECRET=your-super-secret-jwt-key
+      - JWT_SECRET=${JWT_SECRET:-}
       - ALLOWED_ORIGINS=http://localhost:4200,http://localhost:8085
       - KAFKA_BROKERS=kafka:9092
       - KAFKA_GROUP_ID=notification-service-group
