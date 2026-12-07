@@ -1,8 +1,12 @@
 import { Component, DestroyRef, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { RouterLink, RouterLinkActive, Router } from '@angular/router';
-import { AuthService } from '../../services/auth.service';
+import {
+  AuthService,
+  getAuthErrorMessage,
+} from '../../services/auth.service';
 import { CommonModule } from '@angular/common';
 import { NotificationService, InAppNotification } from '../../services/notification.service';
+import { ToastService } from '../../services/toast.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { EMPTY, Subscription, interval } from 'rxjs';
 import { catchError, startWith, switchMap } from 'rxjs/operators';
@@ -28,6 +32,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     private router: Router,
     private authService: AuthService,
     private notificationService: NotificationService,
+    private readonly toastService: ToastService,
     private destroyRef: DestroyRef,
   ) {}
 
@@ -59,7 +64,10 @@ export class HeaderComponent implements OnInit, OnDestroy {
         switchMap(() =>
           this.notificationService.getInAppNotifications(5).pipe(
             catchError((error: unknown) => {
-              this.notificationError = 'Could not load notifications.';
+              this.notificationError = getAuthErrorMessage(
+                error,
+                'Could not load notifications.',
+              );
               if (error instanceof HttpErrorResponse && error.status === 401) {
                 this.authService.clearSession();
               }
@@ -101,8 +109,11 @@ export class HeaderComponent implements OnInit, OnDestroy {
         this.unreadCount = Math.max(0, this.unreadCount - 1);
         this.notificationError = '';
       },
-      error: () => {
-        this.notificationError = 'Could not mark this notification as read.';
+      error: (error: unknown) => {
+        this.notificationError = getAuthErrorMessage(
+          error,
+          'Could not mark this notification as read.',
+        );
       },
     });
   }
@@ -114,8 +125,11 @@ export class HeaderComponent implements OnInit, OnDestroy {
         this.unreadCount = 0;
         this.notificationError = '';
       },
-      error: () => {
-        this.notificationError = 'Could not mark notifications as read.';
+      error: (error: unknown) => {
+        this.notificationError = getAuthErrorMessage(
+          error,
+          'Could not mark notifications as read.',
+        );
       },
     });
   }
@@ -139,8 +153,11 @@ export class HeaderComponent implements OnInit, OnDestroy {
         next: (profile) => {
           this.profile = profile;
         },
-        error: () => {
+        error: (error: unknown) => {
           this.profile = null;
+          this.toastService.error(
+            getAuthErrorMessage(error, 'Could not load your profile.'),
+          );
         },
       });
     }
@@ -168,9 +185,12 @@ export class HeaderComponent implements OnInit, OnDestroy {
         this.isNotificationsOpen = false;
         this.router.navigate(['/login']);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.isDropdownOpen = false;
         this.isNotificationsOpen = false;
+        this.toastService.error(
+          getAuthErrorMessage(error, 'Could not sign out.'),
+        );
         this.router.navigate(['/login']);
       },
     });

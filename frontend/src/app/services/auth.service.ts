@@ -3,6 +3,8 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { BehaviorSubject, Observable, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { catchError, map, tap } from 'rxjs/operators';
+import { getErrorMessage } from './error-message';
+import { ToastService } from './toast.service';
 
 export interface LoginRequest {
   email: string;
@@ -30,44 +32,7 @@ export interface AuthResponse {
 }
 
 export function getAuthErrorMessage(error: unknown, fallback: string): string {
-  const payload = error instanceof HttpErrorResponse ? error.error : error;
-  return getMessageFromPayload(payload) ?? fallback;
-}
-
-function getMessageFromPayload(payload: unknown): string | undefined {
-  if (typeof payload === 'string') {
-    const message = payload.trim();
-    if (!message) {
-      return undefined;
-    }
-
-    try {
-      return getMessageFromPayload(JSON.parse(message)) ?? message;
-    } catch {
-      return message;
-    }
-  }
-
-  if (!(payload instanceof HttpErrorResponse) && payload instanceof Error) {
-    return payload.message.trim() || undefined;
-  }
-
-  if (!isRecord(payload)) {
-    return undefined;
-  }
-
-  for (const key of ['message', 'error', 'detail', 'title']) {
-    const message = getMessageFromPayload(payload[key]);
-    if (message) {
-      return message;
-    }
-  }
-
-  return undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
+  return getErrorMessage(error, fallback);
 }
 
 @Injectable({
@@ -85,7 +50,10 @@ export class AuthService {
   private readonly httpOptions = { withCredentials: true };
   private readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private readonly toastService: ToastService,
+  ) {}
 
   login(credentials: LoginRequest): Observable<AuthResponse> {
     return this.http
@@ -232,7 +200,12 @@ export class AuthService {
           this.authCheckTimestamp = now;
           return ok;
         }),
-        catchError(() => {
+        catchError((error: unknown) => {
+          if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
+            this.toastService.error(
+              getErrorMessage(error, 'Could not check your sign-in status.'),
+            );
+          }
           this.clearSession();
           this.cachedAuthCheck = false;
           this.authCheckTimestamp = now;

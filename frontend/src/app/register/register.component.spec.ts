@@ -61,5 +61,10 @@ describe('RegisterComponent', () => {
 
     component.onSubmit();
     expect(toastService.error).toHaveBeenCalledWith('user already exists');
+    expect(component.errorMessage).toBe('user already exists');
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[role="alert"]')?.textContent,
+    ).toContain('user already exists');
   });
 });

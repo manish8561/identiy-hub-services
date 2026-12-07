@@ -60,5 +60,10 @@ describe('LoginComponent', () => {
 
     component.onSubmit();
     expect(toastService.error).toHaveBeenCalledWith('Invalid credentials');
+    expect(component.errorMessage).toBe('Invalid credentials');
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[role="alert"]')?.textContent,
+    ).toContain('Invalid credentials');
   });
 });

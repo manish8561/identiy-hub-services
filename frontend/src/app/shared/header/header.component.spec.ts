@@ -5,6 +5,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { HeaderComponent } from './header.component';
 import { AuthService } from '../../services/auth.service';
 import { NotificationService } from '../../services/notification.service';
+import { ToastService } from '../../services/toast.service';
 
 describe('HeaderComponent', () => {
   let component: HeaderComponent;
@@ -37,6 +38,12 @@ describe('HeaderComponent', () => {
           },
         },
         { provide: NotificationService, useValue: notificationService },
+        {
+          provide: ToastService,
+          useValue: jasmine.createSpyObj<ToastService>('ToastService', [
+            'error',
+          ]),
+        },
         provideRouter([]),
       ],
     })

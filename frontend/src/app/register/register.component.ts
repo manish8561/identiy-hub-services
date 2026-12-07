@@ -182,21 +182,21 @@ export class RegisterComponent implements OnInit {
               'Registration successful. Check your email to verify your account.';
             this.registerForm.reset();
           } else {
-            this.toastService.error(
-              getAuthErrorMessage(
-                response,
-                'Registration failed. Please try again.',
-              ),
+            const message = getAuthErrorMessage(
+              response,
+              'Registration failed. Please try again.',
             );
+            this.showError(message);
+            this.toastService.error(message);
           }
         },
         error: (error: unknown) => {
-          this.toastService.error(
-            getAuthErrorMessage(
-              error,
-              'Registration failed. Please try again.',
-            ),
+          const message = getAuthErrorMessage(
+            error,
+            'Registration failed. Please try again.',
           );
+          this.showError(message);
+          this.toastService.error(message);
         },
       });
     }

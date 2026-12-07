@@ -162,15 +162,21 @@ export class LoginComponent implements OnInit {
             this.toastService.success('Login successful!');
             this.router.navigate(['/dashboard']);
           } else {
-            this.toastService.error(
-              getAuthErrorMessage(response, 'Login failed. Please try again.'),
+            const message = getAuthErrorMessage(
+              response,
+              'Login failed. Please try again.',
             );
+            this.showError(message);
+            this.toastService.error(message);
           }
         },
         error: (error: unknown) => {
-          this.toastService.error(
-            getAuthErrorMessage(error, 'Login failed. Please try again.'),
+          const message = getAuthErrorMessage(
+            error,
+            'Login failed. Please try again.',
           );
+          this.showError(message);
+          this.toastService.error(message);
         },
       });
     }

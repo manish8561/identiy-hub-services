@@ -95,10 +95,11 @@ export class ProfileComponent implements OnInit {
         });
       },
       error: (error) => {
-        this.errorMessage = 'Failed to load profile.';
-        this.toastService.error(
-          error.error?.error || 'Failed to load profile.',
+        this.errorMessage = getAuthErrorMessage(
+          error,
+          'Failed to load profile.',
         );
+        this.toastService.error(this.errorMessage);
       },
     });
 
@@ -196,9 +197,7 @@ export class ProfileComponent implements OnInit {
             return;
           }
           this.toastService.error(
-            error instanceof Error
-              ? error.message
-              : 'Could not update your profile.',
+            getAuthErrorMessage(error, 'Could not update your profile.'),
           );
         },
       });
@@ -283,14 +282,22 @@ export class ProfileComponent implements OnInit {
     this.notificationError = '';
     this.notificationService.getPreference().subscribe({
       next: (preference) => (this.preference = preference),
-      error: () => {
-        this.toastService.error('Could not load email preferences.');
+      error: (error: unknown) => {
+        this.notificationError = getAuthErrorMessage(
+          error,
+          'Could not load email preferences.',
+        );
+        this.toastService.error(this.notificationError);
       },
     });
     this.notificationService.getHistory(page).subscribe({
       next: (history) => (this.history = history),
-      error: () => {
-        this.toastService.error('Could not load notification history.');
+      error: (error: unknown) => {
+        this.notificationError = getAuthErrorMessage(
+          error,
+          'Could not load notification history.',
+        );
+        this.toastService.error(this.notificationError);
       },
     });
   }
@@ -305,8 +312,12 @@ export class ProfileComponent implements OnInit {
         this.savingPreference = false;
         this.toastService.success('Email preferences updated successfully!');
       },
-      error: () => {
-        this.toastService.error('Could not save email preferences.');
+      error: (error: unknown) => {
+        this.notificationError = getAuthErrorMessage(
+          error,
+          'Could not save email preferences.',
+        );
+        this.toastService.error(this.notificationError);
         this.savingPreference = false;
       },
     });

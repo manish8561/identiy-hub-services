@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AuthService } from '../services/auth.service';
+import { AuthService, getAuthErrorMessage } from '../services/auth.service';
 import { CommonModule } from '@angular/common';
 import { ToastService } from '../services/toast.service';
 import {
@@ -70,7 +70,7 @@ export class DashboardComponent implements OnInit {
       error: (error) => {
         console.error('Profile load error:', error);
         this.toastService.error(
-          error.error?.error || 'Failed to load profile.',
+          getAuthErrorMessage(error, 'Failed to load profile.'),
         );
       },
     });
@@ -96,10 +96,10 @@ export class DashboardComponent implements OnInit {
         this.loadingUsers = false;
       },
       error: (error: unknown) => {
-        this.userListError =
-          error instanceof Error
-            ? error.message
-            : 'Could not load users. Please try again.';
+        this.userListError = getAuthErrorMessage(
+          error,
+          'Could not load users. Please try again.',
+        );
         this.loadingUsers = false;
         this.toastService.error(this.userListError);
       },
@@ -149,9 +149,10 @@ export class DashboardComponent implements OnInit {
         error: (error: unknown) => {
           this.savingUserId = null;
           this.toastService.error(
-            error instanceof Error
-              ? error.message
-              : 'Could not update this user. Please try again.',
+            getAuthErrorMessage(
+              error,
+              'Could not update this user. Please try again.',
+            ),
           );
         },
       });
@@ -186,9 +187,10 @@ export class DashboardComponent implements OnInit {
         this.deletingUserId = null;
         this.confirmingDeleteUserId = null;
         this.toastService.error(
-          error instanceof Error
-            ? error.message
-            : 'Could not delete this user. Please try again.',
+          getAuthErrorMessage(
+            error,
+            'Could not delete this user. Please try again.',
+          ),
         );
       },
     });
@@ -218,9 +220,7 @@ export class DashboardComponent implements OnInit {
       error: (error: unknown) => {
         this.changingStatusId = null;
         this.toastService.error(
-          error instanceof Error
-            ? error.message
-            : 'Could not change this account status.',
+          getAuthErrorMessage(error, 'Could not change this account status.'),
         );
       },
     });

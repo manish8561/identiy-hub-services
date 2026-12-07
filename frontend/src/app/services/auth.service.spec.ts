@@ -6,15 +6,24 @@ import {
 } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { AuthService, getAuthErrorMessage } from './auth.service';
+import { ToastService } from './toast.service';
 import { environment } from '../../environments/environment';
 
 describe('AuthService', () => {
   let service: AuthService;
   let httpTestingController: HttpTestingController;
+  let toastService: jasmine.SpyObj<ToastService>;
 
   beforeEach(() => {
+    toastService = jasmine.createSpyObj<ToastService>('ToastService', [
+      'error',
+    ]);
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ToastService, useValue: toastService },
+      ],
     });
     service = TestBed.inject(AuthService);
     httpTestingController = TestBed.inject(HttpTestingController);
@@ -57,6 +66,49 @@ describe('AuthService', () => {
         'Registration failed. Please try again.',
       ),
     ).toBe('Email is already registered');
+  });
+
+  it('extracts nested and JSON-encoded backend errors', () => {
+    expect(
+      getAuthErrorMessage(
+        new HttpErrorResponse({
+          error: { error: { message: 'Account is suspended' } },
+        }),
+        'Request failed.',
+      ),
+    ).toBe('Account is suspended');
+    expect(
+      getAuthErrorMessage(
+        new HttpErrorResponse({
+          error: '{"detail":"Invalid reset token"}',
+        }),
+        'Request failed.',
+      ),
+    ).toBe('Invalid reset token');
+  });
+
+  it('shows backend messages for unexpected authentication-check errors', () => {
+    service.checkAuth().subscribe();
+    httpTestingController
+      .expectOne(`${environment.apiUrl}/auth/me`)
+      .flush(
+        { error: 'Authentication service unavailable' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+
+    expect(toastService.error).toHaveBeenCalledWith(
+      'Authentication service unavailable',
+    );
+
+    service.clearSession();
+    service.checkAuth().subscribe();
+    httpTestingController
+      .expectOne(`${environment.apiUrl}/auth/me`)
+      .flush(
+        { error: 'unauthorized' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+    expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 
   it('sends authenticated password changes with the session cookie', () => {
