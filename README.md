@@ -824,5 +824,6 @@ See [architect.md](architect.md) for the complete phased roadmap. Kafka retries,
 
 # Issue follow-up
 - [ ] No in-app notification for admin role user for new user register
-- [x] Frontend API errors now display backend messages inline or through toast notifications.
+- [x] Frontend API errors now display backend messages inline or through toaster.
 - [ ] check email settings etc are not present in other service. 
+- [ ] Getting bad gateway error in the backend
