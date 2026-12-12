@@ -594,6 +594,38 @@ docker compose -f deploy/docker-compose.yml logs api-gateway
 docker compose -f deploy/docker-compose.yml logs frontend
 ```
 
+### Local Observability
+
+Start the application and the local observability stack together:
+
+```bash
+docker compose \
+  -f deploy/docker-compose.yml \
+  -f deploy/docker-compose.observability.yml \
+  up -d --build
+```
+
+Open Grafana at `http://localhost:3000` (default login: `admin` / `admin`).
+Set `GRAFANA_ADMIN_PASSWORD` in your environment to change the local password.
+The provisioned data sources are Loki for container logs, Prometheus for
+container metrics, and Tempo for distributed traces. In Grafana, open
+**Explore**, select Loki, and try `{container="api-gateway"}`. Use
+`{container="api-gateway"} |= "Bad Gateway"` to find gateway errors.
+
+Prometheus currently scrapes cAdvisor container metrics; application-level
+request metrics are not exposed yet. Alloy reads the local Docker socket to
+collect logs, so this overlay is for local development only and should not be
+used as a production deployment.
+
+Stop the application and observability stack with:
+
+```bash
+docker compose \
+  -f deploy/docker-compose.yml \
+  -f deploy/docker-compose.observability.yml \
+  down
+```
+
 ### Production
 
 ```bash
