@@ -13,6 +13,11 @@ import (
 	"go.uber.org/zap"
 )
 
+const (
+	XTraceIDHeader       = "X-Trace-ID"
+	XCorrelationIDHeader = "X-Correlation-ID"
+)
+
 // AuthHandler handles HTTP requests for authentication operations
 type AuthHandler struct {
 	authService  *services.AuthService
@@ -92,8 +97,8 @@ func (h *AuthHandler) Register(c *gin.Context) {
 
 	response, err := h.authService.Register(
 		req,
-		c.GetHeader("X-Trace-ID"),
-		c.GetHeader("X-Correlation-ID"),
+		c.GetHeader(XTraceIDHeader),
+		c.GetHeader(XCorrelationIDHeader),
 	)
 	if err != nil {
 		h.logger.Warn("Registration failed",
@@ -226,8 +231,8 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		token,
 		req.CurrentPassword,
 		req.NewPassword,
-		c.GetHeader("X-Trace-ID"),
-		c.GetHeader("X-Correlation-ID"),
+		c.GetHeader(XTraceIDHeader),
+		c.GetHeader(XCorrelationIDHeader),
 	); err != nil {
 		switch {
 		case errors.Is(err, services.ErrInvalidCurrentPassword):
@@ -258,7 +263,7 @@ func (h *AuthHandler) VerifyEmail(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.VerifyEmail(req.Token, c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID")); err != nil {
+	if err := h.authService.VerifyEmail(req.Token, c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader)); err != nil {
 		h.writeActionError(c, "verify email", err)
 		return
 	}
@@ -271,7 +276,7 @@ func (h *AuthHandler) ResendVerification(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.ResendVerification(req.Email, c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID")); err != nil {
+	if err := h.authService.ResendVerification(req.Email, c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader)); err != nil {
 		var deliveryErr *services.EmailDeliveryError
 		if errors.As(err, &deliveryErr) {
 			h.logger.Error("Verification email delivery failed", zap.Error(deliveryErr))
@@ -291,7 +296,7 @@ func (h *AuthHandler) RequestPasswordReset(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.RequestPasswordReset(req.Email, c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID")); err != nil {
+	if err := h.authService.RequestPasswordReset(req.Email, c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader)); err != nil {
 		var deliveryErr *services.EmailDeliveryError
 		if errors.As(err, &deliveryErr) {
 			h.logger.Error("Password reset email delivery failed", zap.Error(deliveryErr))
@@ -311,7 +316,7 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.ResetPassword(req.Token, req.NewPassword, c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID")); err != nil {
+	if err := h.authService.ResetPassword(req.Token, req.NewPassword, c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader)); err != nil {
 		h.writeActionError(c, "reset password", err)
 		return
 	}
@@ -336,7 +341,7 @@ func (h *AuthHandler) SetAccountStatus(c *gin.Context) {
 	}
 	if err := h.authService.SetAccountStatus(
 		validation.UserID, c.Param("id"), req.Status,
-		c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID"),
+		c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader),
 	); err != nil {
 		switch {
 		case errors.Is(err, services.ErrForbidden):
@@ -374,7 +379,7 @@ func (h *AuthHandler) UpdateUserByAdmin(c *gin.Context) {
 	}
 	if err := h.authService.UpdateUserByAdmin(
 		validation.UserID, c.Param("id"), req,
-		c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID"),
+		c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader),
 	); err != nil {
 		switch {
 		case errors.Is(err, services.ErrForbidden):
@@ -433,7 +438,7 @@ func (h *AuthHandler) UpdateOwnProfile(c *gin.Context) {
 	}
 	emailChanged, err := h.authService.UpdateOwnProfile(
 		token, req.Name, req.Email, req.CurrentPassword,
-		c.GetHeader("X-Trace-ID"), c.GetHeader("X-Correlation-ID"),
+		c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader),
 	)
 	if err != nil {
 		if emailChanged {
