@@ -60,30 +60,27 @@ func NewUserEventConsumer(
 		return nil, errors.New("kafka dead-letter topic is required")
 	}
 
-	topics := []string{topicUserCreated, topicUserUpdated, topicUserDeleted}
-	readers := make([]*kafka.Reader, 0, len(topics))
-
-	for _, topic := range topics {
+	topics := make([]string, 0, 3)
+	for _, topic := range []string{topicUserCreated, topicUserUpdated, topicUserDeleted} {
 		topic = strings.TrimSpace(topic)
-		if topic == "" {
-			continue
+		if topic != "" {
+			topics = append(topics, topic)
 		}
-
-		readers = append(readers, kafka.NewReader(kafka.ReaderConfig{
-			Brokers:  parsedBrokers,
-			GroupID:  groupID,
-			Topic:    topic,
-			MinBytes: 1,
-			MaxBytes: 10e6,
-			Dialer: &kafka.Dialer{
-				ClientID: clientID,
-			},
-		}))
 	}
 
-	if len(readers) == 0 {
+	if len(topics) == 0 {
 		return nil, nil
 	}
+	reader := kafka.NewReader(kafka.ReaderConfig{
+		Brokers:     parsedBrokers,
+		GroupID:     groupID,
+		GroupTopics: topics,
+		MinBytes:    1,
+		MaxBytes:    10e6,
+		Dialer: &kafka.Dialer{
+			ClientID: clientID,
+		},
+	})
 	dlqWriter := &kafka.Writer{
 		Addr:            kafka.TCP(parsedBrokers...),
 		Topic:           dlqTopic,
@@ -101,7 +98,7 @@ func NewUserEventConsumer(
 	return &UserEventConsumer{
 		logger:           log,
 		service:          service,
-		readers:          readers,
+		readers:          []*kafka.Reader{reader},
 		dlqWriter:        dlqWriter,
 		topicUserCreated: strings.TrimSpace(topicUserCreated),
 		topicUserUpdated: strings.TrimSpace(topicUserUpdated),

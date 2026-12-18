@@ -37,7 +37,7 @@ func TestNewUserEventConsumer(t *testing.T) {
 	)
 	require.NoError(t, err)
 	require.NotNil(t, consumer)
-	assert.Len(t, consumer.readers, 3)
+	assert.Len(t, consumer.readers, 1)
 	assert.Equal(t, "user.created.v1", consumer.topicUserCreated)
 	assert.Equal(t, "user.updated.v1", consumer.topicUserUpdated)
 	assert.Equal(t, "user.deleted.v1", consumer.topicUserDeleted)
