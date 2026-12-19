@@ -13,7 +13,7 @@ A full-stack application with Angular frontend and Go microservices backend.
 │   └── README.md      # Backend documentation
 ├── frontend/          # Angular frontend
 ├── deploy/                    # Deployment configurations
-│   ├── docker-compose.yml       # Local / development
+│   ├── docker-compose.yml       # Local / development, including observability
 │   ├── docker-compose.prod.yml  # Production
 │   ├── docker-compose.test.yml  # Testing
 │   └── k8s/                     # Kubernetes Kustomize deployment
@@ -67,7 +67,7 @@ make -C backend trivy-security-check
 
 ### Local environment (development)
 
-Runs the full stack with ports published for debugging (Mongo, Kafka, auth, user, gateway, frontend).
+Runs the full stack and local observability tools, with application ports published for debugging.
 
 1. **Start all services (backend + frontend)**:
 
@@ -85,6 +85,9 @@ Access points:
 - Notification Service: http://localhost:8083
 - MongoDB: localhost:27017
 - Kafka: localhost:9092
+- Grafana: http://localhost:3000
+- Prometheus: http://localhost:9090
+- Tempo: http://localhost:3200
 
 Stop everything:
 
@@ -596,13 +599,11 @@ docker compose -f deploy/docker-compose.yml logs frontend
 
 ### Local Observability
 
-Start the application and the local observability stack together:
+The local observability stack starts with the application through
+`deploy/docker-compose.yml`:
 
 ```bash
-docker compose \
-  -f deploy/docker-compose.yml \
-  -f deploy/docker-compose.observability.yml \
-  up -d --build
+docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
 Open Grafana at `http://localhost:3000` (default login: `admin` / `admin`).
@@ -614,16 +615,13 @@ container metrics, and Tempo for distributed traces. In Grafana, open
 
 Prometheus currently scrapes cAdvisor container metrics; application-level
 request metrics are not exposed yet. Alloy reads the local Docker socket to
-collect logs, so this overlay is for local development only and should not be
-used as a production deployment.
+collect logs, so these observability services are for local development only
+and should not be used as a production deployment.
 
 Stop the application and observability stack with:
 
 ```bash
-docker compose \
-  -f deploy/docker-compose.yml \
-  -f deploy/docker-compose.observability.yml \
-  down
+docker compose -f deploy/docker-compose.yml down
 ```
 
 ### Production
