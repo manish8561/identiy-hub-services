@@ -72,11 +72,12 @@ func NewUserEventConsumer(
 		return nil, nil
 	}
 	reader := kafka.NewReader(kafka.ReaderConfig{
-		Brokers:     parsedBrokers,
-		GroupID:     groupID,
-		GroupTopics: topics,
-		MinBytes:    1,
-		MaxBytes:    10e6,
+		Brokers:               parsedBrokers,
+		GroupID:               groupID,
+		GroupTopics:           topics,
+		WatchPartitionChanges: true,
+		MinBytes:              1,
+		MaxBytes:              10e6,
 		Dialer: &kafka.Dialer{
 			ClientID: clientID,
 		},
