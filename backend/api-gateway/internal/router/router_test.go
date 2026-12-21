@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	kratoslog "github.com/go-kratos/kratos/v2/log"
 	kratoshttp "github.com/go-kratos/kratos/v2/transport/http"
 	"github.com/stretchr/testify/assert"
 )
@@ -124,7 +125,7 @@ func TestWriteRateLimitResponse(t *testing.T) {
 
 func TestRegisterHealthEndpoints(t *testing.T) {
 	srv := kratoshttp.NewServer()
-	RegisterHealthEndpoints(srv)
+	RegisterHealthEndpoints(srv, kratoslog.DefaultLogger)
 
 	// We can't easily test the registered handlers without starting the server
 	// This test mainly ensures the function doesn't panic
@@ -143,7 +144,7 @@ func TestRegisterSwaggerEndpoints(t *testing.T) {
 func TestRegisterProxyRoutes(t *testing.T) {
 	limiter, rps := NewRateLimiter()
 	srv := kratoshttp.NewServer()
-	RegisterProxyRoutes(srv, limiter, rps)
+	RegisterProxyRoutes(srv, limiter, rps, kratoslog.DefaultLogger)
 
 	// We can't easily test the registered handlers without starting the server
 	// This test mainly ensures the function doesn't panic

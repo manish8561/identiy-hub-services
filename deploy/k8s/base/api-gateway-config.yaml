@@ -7,7 +7,7 @@ data:
     server:
       http:
         addr: 0.0.0.0:8080
-        timeout: 1s
+        timeout: 15s
       grpc:
         addr: 0.0.0.0:9000
         timeout: 1s

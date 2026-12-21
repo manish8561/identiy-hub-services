@@ -9,6 +9,7 @@ import (
 	"api-gateway/internal/service"
 
 	"api-gateway/internal/telemetry"
+
 	"github.com/go-kratos/kratos/v2/log"
 	"github.com/go-kratos/kratos/v2/middleware/recovery"
 	kratoshttp "github.com/go-kratos/kratos/v2/transport/http"
@@ -53,9 +54,9 @@ func NewHTTPServer(c *conf.Server, greeter *service.GreeterService, logger log.L
 	limiter, rps := router.NewRateLimiter()
 
 	// Register all routes using the router module
-	router.RegisterHealthEndpoints(srv)
+	router.RegisterHealthEndpoints(srv, logger)
 	router.RegisterSwaggerEndpoints(srv)
-	router.RegisterProxyRoutes(srv, limiter, rps)
+	router.RegisterProxyRoutes(srv, limiter, rps, logger)
 
 	return srv
 }

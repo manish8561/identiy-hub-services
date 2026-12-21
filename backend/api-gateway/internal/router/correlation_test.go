@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	kratoslog "github.com/go-kratos/kratos/v2/log"
 	kratoshttp "github.com/go-kratos/kratos/v2/transport/http"
 )
 
@@ -83,7 +84,7 @@ func TestProxyForwardsCorrelationID(t *testing.T) {
 	}
 
 	srv := kratoshttp.NewServer()
-	RegisterProxyRoutes(srv, newLimiter(0, 0), 0)
+	RegisterProxyRoutes(srv, newLimiter(0, 0), 0, kratoslog.DefaultLogger)
 	handler := withCorrelationID(srv)
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
 	req.Header.Set(correlationIDHeader, "client-id:123")

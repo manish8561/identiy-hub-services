@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	kratoslog "github.com/go-kratos/kratos/v2/log"
 	"github.com/go-kratos/kratos/v2/transport/http"
 )
 
@@ -127,7 +128,7 @@ func copyResponseHeaders(dst, src nethttp.Header) {
 }
 
 // RegisterHealthEndpoints registers health check endpoints
-func RegisterHealthEndpoints(srv *http.Server) {
+func RegisterHealthEndpoints(srv *http.Server, logger kratoslog.Logger) {
 	srv.HandleFunc("/health", func(w nethttp.ResponseWriter, r *nethttp.Request) {
 		w.WriteHeader(nethttp.StatusOK)
 		w.Write([]byte(`{
@@ -140,6 +141,7 @@ func RegisterHealthEndpoints(srv *http.Server) {
 		target := "http://auth-service:8081/health"
 		req, err := nethttp.NewRequestWithContext(r.Context(), r.Method, target, r.Body)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to auth-service health endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}
@@ -147,6 +149,7 @@ func RegisterHealthEndpoints(srv *http.Server) {
 		setForwardedClientIP(req, clientIP(r))
 		resp, err := upstreamHTTPClient.Do(req)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to auth-service health endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}
@@ -160,6 +163,7 @@ func RegisterHealthEndpoints(srv *http.Server) {
 		target := "http://user-service:8082/health"
 		req, err := nethttp.NewRequestWithContext(r.Context(), r.Method, target, r.Body)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to user-service health endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}
@@ -167,6 +171,7 @@ func RegisterHealthEndpoints(srv *http.Server) {
 		setForwardedClientIP(req, clientIP(r))
 		resp, err := upstreamHTTPClient.Do(req)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to user-service health endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}
@@ -180,6 +185,7 @@ func RegisterHealthEndpoints(srv *http.Server) {
 		target := "http://notification-service:8083/health"
 		req, err := nethttp.NewRequestWithContext(r.Context(), r.Method, target, r.Body)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to notification-service health endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}
@@ -187,6 +193,7 @@ func RegisterHealthEndpoints(srv *http.Server) {
 		setForwardedClientIP(req, clientIP(r))
 		resp, err := upstreamHTTPClient.Do(req)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to notification-service health endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}
@@ -213,7 +220,7 @@ func RegisterSwaggerEndpoints(srv *http.Server) {
 }
 
 // RegisterProxyRoutes registers proxy routes to backend services with rate limiting
-func RegisterProxyRoutes(srv *http.Server, limiter *simpleTokenBucketLimiter, rps float64) {
+func RegisterProxyRoutes(srv *http.Server, limiter *simpleTokenBucketLimiter, rps float64, logger kratoslog.Logger) {
 	srv.HandlePrefix("/api/auth/", nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
 		if !limiter.allow(clientIP(r)) {
 			writeRateLimitResponse(w, rps)
@@ -222,12 +229,14 @@ func RegisterProxyRoutes(srv *http.Server, limiter *simpleTokenBucketLimiter, rp
 		target := "http://auth-service:8081" + r.URL.Path
 		req, err := nethttp.NewRequestWithContext(r.Context(), r.Method, target, r.Body)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to auth-service proxy endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}
 		req.Header = r.Header.Clone()
 		resp, err := upstreamHTTPClient.Do(req)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to auth-service proxy endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}
@@ -245,12 +254,14 @@ func RegisterProxyRoutes(srv *http.Server, limiter *simpleTokenBucketLimiter, rp
 		target := "http://user-service:8082" + r.URL.Path
 		req, err := nethttp.NewRequestWithContext(r.Context(), r.Method, target, r.Body)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to user-service proxy endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}
 		req.Header = r.Header.Clone()
 		resp, err := upstreamHTTPClient.Do(req)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to user-service proxy endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}
@@ -268,12 +279,14 @@ func RegisterProxyRoutes(srv *http.Server, limiter *simpleTokenBucketLimiter, rp
 		target := "http://notification-service:8083" + r.URL.RequestURI()
 		req, err := nethttp.NewRequestWithContext(r.Context(), r.Method, target, r.Body)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to notification-service proxy endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}
 		req.Header = r.Header.Clone()
 		resp, err := upstreamHTTPClient.Do(req)
 		if err != nil {
+			_ = logger.Log(kratoslog.LevelError, "msg", "failed to create request to notification-service proxy endpoint", "error", err)
 			nethttp.Error(w, badGatewayMessage, nethttp.StatusBadGateway)
 			return
 		}

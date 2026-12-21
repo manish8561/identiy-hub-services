@@ -1,6 +1,7 @@
 package logger
 
 import (
+	"fmt"
 	"os"
 
 	"github.com/go-kratos/kratos/v2/log"
@@ -68,27 +69,40 @@ func NewZapLogger() (log.Logger, func(), error) {
 // Log implements the Kratos logger interface.
 func (l *zapLogger) Log(level log.Level, keyvals ...interface{}) error {
 	keylen := len(keyvals)
-	if keylen == 0 || keylen%2 != 0 {
-		l.logger.Warn("Keyvalues must appear in pairs", zap.Any("keyvals", keyvals))
+	if keylen == 0 {
 		return nil
 	}
+	if keylen%2 != 0 {
+		return fmt.Errorf("log keyvalues must appear in pairs")
+	}
 
+	message := ""
 	var data []zap.Field
 	for i := 0; i < keylen; i += 2 {
-		data = append(data, zap.Any(keyvals[i].(string), keyvals[i+1]))
+		key, ok := keyvals[i].(string)
+		if !ok {
+			return fmt.Errorf("log key at index %d must be a string, got %T", i, keyvals[i])
+		}
+		if key == "msg" {
+			message = fmt.Sprint(keyvals[i+1])
+			continue
+		}
+		data = append(data, zap.Any(key, keyvals[i+1]))
 	}
 
 	switch level {
 	case log.LevelDebug:
-		l.logger.Debug("", data...)
+		l.logger.Debug(message, data...)
 	case log.LevelInfo:
-		l.logger.Info("", data...)
+		l.logger.Info(message, data...)
 	case log.LevelWarn:
-		l.logger.Warn("", data...)
+		l.logger.Warn(message, data...)
 	case log.LevelError:
-		l.logger.Error("", data...)
+		l.logger.Error(message, data...)
 	case log.LevelFatal:
-		l.logger.Fatal("", data...)
+		l.logger.Fatal(message, data...)
+	default:
+		return fmt.Errorf("unsupported log level: %d", level)
 	}
 	return nil
 }
