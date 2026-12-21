@@ -67,3 +67,5 @@ Make sure to update the `apiUrl` in both files according to your backend server 
 - Responsive design
 - Form validation
 - Error handling
+- Admin user management table powered by `ngx-datatable`, with sortable columns, API-backed pagination, and edit, suspend, and delete actions
+- Admin-role accounts are excluded from the user list

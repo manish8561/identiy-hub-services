@@ -78,7 +78,7 @@ func (s *UserService) ListUsers(page, pageSize int) (*models.UserListResponse, e
 	skip := int64((page - 1) * pageSize)
 	limit := int64(pageSize)
 
-	filter := bson.M{}
+	filter := bson.M{"role": bson.M{"$ne": "admin"}}
 	findOptions := options.Find().SetSkip(skip).SetLimit(limit)
 	cursor, err := collection.Find(ctx, filter, findOptions)
 	if err != nil {
