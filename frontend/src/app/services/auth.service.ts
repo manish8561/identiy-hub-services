@@ -66,12 +66,11 @@ export class AuthService {
   }
 
   register(userData: RegisterRequest): Observable<AuthResponse> {
-    return this.http
-      .post<AuthResponse>(
-        `${this.apiUrl}/auth/register`,
-        userData,
-        this.httpOptions,
-      );
+    return this.http.post<AuthResponse>(
+      `${this.apiUrl}/auth/register`,
+      userData,
+      this.httpOptions,
+    );
   }
 
   changePassword(request: ChangePasswordRequest): Observable<AuthResponse> {
@@ -138,7 +137,10 @@ export class AuthService {
     );
   }
 
-  setAccountStatus(userId: string, status: 'active' | 'suspended'): Observable<AuthResponse> {
+  setAccountStatus(
+    userId: string,
+    status: 'active' | 'suspended',
+  ): Observable<AuthResponse> {
     return this.http.put<AuthResponse>(
       `${this.apiUrl}/auth/users/${encodeURIComponent(userId)}/status`,
       { status },
@@ -148,7 +150,7 @@ export class AuthService {
 
   updateUser(
     userId: string,
-    request: { name: string; email: string; role: string },
+    request: { name: string; email: string; role: any },
   ): Observable<AuthResponse> {
     return this.http.put<AuthResponse>(
       `${this.apiUrl}/auth/users/${encodeURIComponent(userId)}`,

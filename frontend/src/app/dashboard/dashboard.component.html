@@ -97,7 +97,7 @@
                   type="text"
                   aria-label="User name"
                   autocomplete="name"
-                  [formControl]="userForm.controls['name']"
+                  [formControl]="userForm.controls.name"
                   class="w-full rounded-md border border-gray-300 px-2 py-1 text-sm"
                 />
                 <span *ngIf="editingUserId !== row.id">{{ row.name }}</span>
@@ -111,7 +111,7 @@
                   type="email"
                   aria-label="User email"
                   autocomplete="email"
-                  [formControl]="userForm.controls['email']"
+                  [formControl]="userForm.controls.email"
                   class="w-full rounded-md border border-gray-300 px-2 py-1 text-sm"
                 />
                 <span *ngIf="editingUserId !== row.id">{{ row.email }}</span>
@@ -123,7 +123,7 @@
                 <select
                   *ngIf="editingUserId === row.id"
                   aria-label="User role"
-                  [formControl]="userForm.controls['role']"
+                  [formControl]="userForm.controls.role"
                   class="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm"
                 >
                   <option value="customer">Customer</option>

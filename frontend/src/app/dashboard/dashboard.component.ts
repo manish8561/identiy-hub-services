@@ -5,6 +5,7 @@ import { CommonModule } from '@angular/common';
 import { ToastService } from '../services/toast.service';
 import {
   FormBuilder,
+  FormControl,
   FormGroup,
   ReactiveFormsModule,
   Validators,
@@ -37,7 +38,11 @@ export class DashboardComponent implements OnInit {
   confirmingDeleteUserId: string | null = null;
   deletingUserId: string | null = null;
   changingStatusId: string | null = null;
-  readonly userForm: FormGroup;
+  readonly userForm: FormGroup<{
+    name: FormControl<string | null>;
+    email: FormControl<string | null>;
+    role: FormControl<string | null>;
+  }>;
 
   get pageCount(): number {
     return Math.ceil(this.totalUsers / this.pageSize) || 1;
@@ -52,7 +57,11 @@ export class DashboardComponent implements OnInit {
     this.userForm = this.formBuilder.group({
       name: [
         '',
-        [Validators.required, Validators.maxLength(100), Validators.pattern(/\S/)],
+        [
+          Validators.required,
+          Validators.maxLength(100),
+          Validators.pattern(/\S/),
+        ],
       ],
       email: ['', [Validators.required, Validators.email]],
       role: ['customer', Validators.required],
@@ -136,8 +145,8 @@ export class DashboardComponent implements OnInit {
     this.savingUserId = user.id;
     this.authService
       .updateUser(user.id, {
-        name: this.userForm.value.name.trim(),
-        email: this.userForm.value.email.trim(),
+        name: this.userForm.value.name?.trim() || '',
+        email: this.userForm.value.email?.trim() || '',
         role: this.userForm.value.role,
       })
       .subscribe({
