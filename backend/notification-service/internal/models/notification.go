@@ -17,7 +17,6 @@ type UserEvent struct {
 	UserID        string    `json:"user_id"`
 	Email         string    `json:"email"`
 	Name          string    `json:"name"`
-	AdminUserIDs  []string  `json:"admin_user_ids,omitempty"`
 }
 
 type AccountNotificationEvent struct {
@@ -61,15 +60,16 @@ type HistoryResponse struct {
 }
 
 type InAppNotification struct {
-	ID        string     `json:"id" bson:"_id"`
-	EventID   string     `json:"-" bson:"eventId"`
-	UserID    string     `json:"-" bson:"userId"`
-	Type      string     `json:"type" bson:"type"`
-	Title     string     `json:"title" bson:"title"`
-	Message   string     `json:"message" bson:"message"`
-	IsRead    bool       `json:"isRead" bson:"isRead"`
-	CreatedAt time.Time  `json:"createdAt" bson:"createdAt"`
-	ReadAt    *time.Time `json:"readAt,omitempty" bson:"readAt,omitempty"`
+	ID           string     `json:"id" bson:"_id"`
+	EventID      string     `json:"-" bson:"eventId"`
+	UserID       string     `json:"-" bson:"userId"`
+	AudienceRole string     `json:"-" bson:"audienceRole,omitempty"`
+	Type         string     `json:"type" bson:"type"`
+	Title        string     `json:"title" bson:"title"`
+	Message      string     `json:"message" bson:"message"`
+	IsRead       bool       `json:"isRead" bson:"isRead"`
+	CreatedAt    time.Time  `json:"createdAt" bson:"createdAt"`
+	ReadAt       *time.Time `json:"readAt,omitempty" bson:"readAt,omitempty"`
 }
 
 type InAppListResponse struct {

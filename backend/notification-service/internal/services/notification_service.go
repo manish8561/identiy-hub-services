@@ -54,11 +54,15 @@ func (s *NotificationService) InAppNotifications(ctx context.Context, userID str
 	if size < 1 || size > 20 {
 		size = 5
 	}
-	items, err := s.repository.ListInAppNotifications(ctx, userID, size)
+	role, err := s.repository.GetUserRole(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("load notification recipient role: %w", err)
+	}
+	items, err := s.repository.ListInAppNotifications(ctx, userID, role, size)
 	if err != nil {
 		return nil, err
 	}
-	unreadCount, err := s.repository.CountUnreadInAppNotifications(ctx, userID)
+	unreadCount, err := s.repository.CountUnreadInAppNotifications(ctx, userID, role)
 	if err != nil {
 		return nil, err
 	}
@@ -66,11 +70,19 @@ func (s *NotificationService) InAppNotifications(ctx context.Context, userID str
 }
 
 func (s *NotificationService) UnreadInAppCount(ctx context.Context, userID string) (int64, error) {
-	return s.repository.CountUnreadInAppNotifications(ctx, userID)
+	role, err := s.repository.GetUserRole(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("load notification recipient role: %w", err)
+	}
+	return s.repository.CountUnreadInAppNotifications(ctx, userID, role)
 }
 
 func (s *NotificationService) MarkInAppRead(ctx context.Context, userID, id string) error {
-	found, err := s.repository.MarkInAppNotificationRead(ctx, userID, id, time.Now().UTC())
+	role, err := s.repository.GetUserRole(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("load notification recipient role: %w", err)
+	}
+	found, err := s.repository.MarkInAppNotificationRead(ctx, userID, role, id, time.Now().UTC())
 	if err != nil {
 		return err
 	}
@@ -81,7 +93,11 @@ func (s *NotificationService) MarkInAppRead(ctx context.Context, userID, id stri
 }
 
 func (s *NotificationService) MarkAllInAppRead(ctx context.Context, userID string) (int64, error) {
-	return s.repository.MarkAllInAppNotificationsRead(ctx, userID, time.Now().UTC())
+	role, err := s.repository.GetUserRole(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("load notification recipient role: %w", err)
+	}
+	return s.repository.MarkAllInAppNotificationsRead(ctx, userID, role, time.Now().UTC())
 }
 
 func (s *NotificationService) DeleteExpiredInApp(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -97,23 +113,24 @@ func (s *NotificationService) HandleUserCreated(ctx context.Context, event model
 	if strings.TrimSpace(event.Name) != "" {
 		message = "Welcome, " + strings.TrimSpace(event.Name) + ". Verify your email address to get started."
 	}
-	if err := s.createInAppNotification(ctx, event.EventID, event.EventType, event.UserID, "Welcome", message, event.Timestamp); err != nil {
+	if err := s.createInAppNotification(ctx, event.EventID, event.EventType, event.UserID, "", "Welcome", message, event.Timestamp); err != nil {
 		return err
 	}
 	adminMessage := "A new user has registered."
 	if name := strings.TrimSpace(event.Name); name != "" {
 		adminMessage = fmt.Sprintf("%s (%s) has registered.", name, event.Email)
 	}
-	for _, adminID := range event.AdminUserIDs {
-		adminID = strings.TrimSpace(adminID)
-		if adminID == "" || adminID == event.UserID {
-			continue
-		}
+	hasAdmins, err := s.repository.HasActiveAdmins(ctx)
+	if err != nil {
+		return fmt.Errorf("find administrators for registration notification: %w", err)
+	}
+	if hasAdmins {
 		if err := s.createInAppNotification(
 			ctx,
-			event.EventID+":"+adminID,
+			event.EventID+":admin",
 			event.EventType,
-			adminID,
+			"",
+			"admin",
 			"New user registered",
 			adminMessage,
 			event.Timestamp,
@@ -150,7 +167,7 @@ func (s *NotificationService) HandleAccountNotification(ctx context.Context, eve
 	if err != nil {
 		return err
 	}
-	return s.createInAppNotification(ctx, event.EventID, event.EventType, event.UserID, title, message, event.Timestamp)
+	return s.createInAppNotification(ctx, event.EventID, event.EventType, event.UserID, "", title, message, event.Timestamp)
 }
 
 func (s *NotificationService) HandleAccountActionEmail(ctx context.Context, event models.AccountNotificationEvent) error {
@@ -224,7 +241,7 @@ func accountNotificationContent(event models.AccountNotificationEvent) (string, 
 
 func (s *NotificationService) createInAppNotification(
 	ctx context.Context,
-	eventID, eventType, userID, title, message string,
+	eventID, eventType, userID, audienceRole, title, message string,
 	timestamp time.Time,
 ) error {
 	createdAt := timestamp.UTC()
@@ -233,7 +250,7 @@ func (s *NotificationService) createInAppNotification(
 	}
 	_, err := s.repository.CreateInAppNotification(ctx, models.InAppNotification{
 		ID: primitive.NewObjectID().Hex(), EventID: eventID, UserID: userID,
-		Type: eventType, Title: title, Message: message, CreatedAt: createdAt,
+		AudienceRole: audienceRole, Type: eventType, Title: title, Message: message, CreatedAt: createdAt,
 	})
 	return err
 }

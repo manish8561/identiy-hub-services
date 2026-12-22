@@ -15,6 +15,7 @@ type MongoRepository struct {
 	preferences *mongo.Collection
 	records     *mongo.Collection
 	inApp       *mongo.Collection
+	adminUsers  *mongo.Collection
 }
 
 func NewMongoRepository(db *mongo.Database) (*MongoRepository, error) {
@@ -22,6 +23,7 @@ func NewMongoRepository(db *mongo.Database) (*MongoRepository, error) {
 		preferences: db.Collection("notification_preferences"),
 		records:     db.Collection("notification_records"),
 		inApp:       db.Collection("in_app_notifications"),
+		adminUsers:  db.Client().Database("auth_db").Collection("auth_users"),
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -36,12 +38,38 @@ func NewMongoRepository(db *mongo.Database) (*MongoRepository, error) {
 	_, err = repo.inApp.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "eventId", Value: 1}}, Options: options.Index().SetUnique(true)},
 		{Keys: bson.D{{Key: "userId", Value: 1}, {Key: "createdAt", Value: -1}}},
+		{Keys: bson.D{{Key: "audienceRole", Value: 1}, {Key: "createdAt", Value: -1}}},
 		{Keys: bson.D{{Key: "createdAt", Value: 1}}},
 	})
 	if err != nil {
 		return nil, err
 	}
 	return repo, nil
+}
+
+func (r *MongoRepository) HasActiveAdmins(ctx context.Context) (bool, error) {
+	count, err := r.adminUsers.CountDocuments(ctx, bson.M{
+		"role":   "admin",
+		"status": bson.M{"$ne": "suspended"},
+	})
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+func (r *MongoRepository) GetUserRole(ctx context.Context, userID string) (string, error) {
+	var user struct {
+		Role   string `bson:"role"`
+		Status string `bson:"status"`
+	}
+	if err := r.adminUsers.FindOne(ctx, bson.M{"_id": userID}).Decode(&user); err != nil {
+		return "", err
+	}
+	if user.Status == "suspended" {
+		return "", nil
+	}
+	return user.Role, nil
 }
 
 func (r *MongoRepository) GetPreference(ctx context.Context, userID string) (*models.Preference, error) {
@@ -108,8 +136,8 @@ func (r *MongoRepository) CreateInAppNotification(ctx context.Context, notificat
 	return err == nil, err
 }
 
-func (r *MongoRepository) ListInAppNotifications(ctx context.Context, userID string, size int) ([]models.InAppNotification, error) {
-	cursor, err := r.inApp.Find(ctx, bson.M{"userId": userID}, options.Find().
+func (r *MongoRepository) ListInAppNotifications(ctx context.Context, userID, role string, size int) ([]models.InAppNotification, error) {
+	cursor, err := r.inApp.Find(ctx, inAppAudienceFilter(userID, role), options.Find().
 		SetSort(bson.D{{Key: "createdAt", Value: -1}}).
 		SetLimit(int64(size)))
 	if err != nil {
@@ -123,12 +151,16 @@ func (r *MongoRepository) ListInAppNotifications(ctx context.Context, userID str
 	return items, nil
 }
 
-func (r *MongoRepository) CountUnreadInAppNotifications(ctx context.Context, userID string) (int64, error) {
-	return r.inApp.CountDocuments(ctx, bson.M{"userId": userID, "isRead": false})
+func (r *MongoRepository) CountUnreadInAppNotifications(ctx context.Context, userID, role string) (int64, error) {
+	filter := inAppAudienceFilter(userID, role)
+	filter["isRead"] = false
+	return r.inApp.CountDocuments(ctx, filter)
 }
 
-func (r *MongoRepository) MarkInAppNotificationRead(ctx context.Context, userID, id string, readAt time.Time) (bool, error) {
-	result, err := r.inApp.UpdateOne(ctx, bson.M{"_id": id, "userId": userID}, bson.M{"$set": bson.M{
+func (r *MongoRepository) MarkInAppNotificationRead(ctx context.Context, userID, role, id string, readAt time.Time) (bool, error) {
+	filter := inAppAudienceFilter(userID, role)
+	filter["_id"] = id
+	result, err := r.inApp.UpdateOne(ctx, filter, bson.M{"$set": bson.M{
 		"isRead": true, "readAt": readAt,
 	}})
 	if err != nil {
@@ -137,8 +169,10 @@ func (r *MongoRepository) MarkInAppNotificationRead(ctx context.Context, userID,
 	return result.MatchedCount > 0, nil
 }
 
-func (r *MongoRepository) MarkAllInAppNotificationsRead(ctx context.Context, userID string, readAt time.Time) (int64, error) {
-	result, err := r.inApp.UpdateMany(ctx, bson.M{"userId": userID, "isRead": false}, bson.M{"$set": bson.M{
+func (r *MongoRepository) MarkAllInAppNotificationsRead(ctx context.Context, userID, role string, readAt time.Time) (int64, error) {
+	filter := inAppAudienceFilter(userID, role)
+	filter["isRead"] = false
+	result, err := r.inApp.UpdateMany(ctx, filter, bson.M{"$set": bson.M{
 		"isRead": true, "readAt": readAt,
 	}})
 	if err != nil {
@@ -153,4 +187,14 @@ func (r *MongoRepository) DeleteExpiredInAppNotifications(ctx context.Context, c
 		return 0, err
 	}
 	return result.DeletedCount, nil
+}
+
+func inAppAudienceFilter(userID, role string) bson.M {
+	if role == "admin" {
+		return bson.M{"$or": []bson.M{
+			{"userId": userID},
+			{"audienceRole": "admin"},
+		}}
+	}
+	return bson.M{"userId": userID}
 }

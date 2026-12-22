@@ -211,6 +211,7 @@ services:
     depends_on:
       - mongodb
       - kafka
+      - auth-service
     networks:
       - microservices-network
     healthcheck:

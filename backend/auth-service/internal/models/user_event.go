@@ -33,7 +33,6 @@ type UserEvent struct {
 	Status        string    `json:"status,omitempty"`
 	Role          string    `json:"role,omitempty"`
 	EmailVerified *bool     `json:"email_verified,omitempty"`
-	AdminUserIDs  []string  `json:"admin_user_ids,omitempty"`
 }
 
 type AccountNotificationEvent struct {

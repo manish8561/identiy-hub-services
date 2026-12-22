@@ -75,6 +75,7 @@ Admin accounts must be provisioned through a trusted operational process; users 
 - **Collections**: `auth_db.auth_users` and `auth_db.user_sessions` (auth-service), `user_db.user_profiles` (user-service, synced via Kafka)
 - **Action tokens**: `auth_db.auth_action_tokens` stores only SHA-256 token hashes, with TTL expiry; verification links expire after 24 hours and password-reset links after 30 minutes. Tokens are single-use.
 - **Notification database**: `notification_db.notification_preferences`, `notification_db.notification_records`, and `notification_db.in_app_notifications`
+- The notification service checks `auth_db.auth_users` for active admins before storing a single `admin`-audience new-user alert. Only authenticated admin accounts can read it; customer welcome notifications remain private to the new user.
 
 ### Kafka delivery and recovery
 

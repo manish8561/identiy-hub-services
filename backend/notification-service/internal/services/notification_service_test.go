@@ -14,11 +14,28 @@ type memoryRepository struct {
 	preference *models.Preference
 	records    map[string]models.Record
 	inApp      map[string]models.InAppNotification
+	userRoles  map[string]string
+	hasAdmins  bool
 	total      int64
 }
 
 func newMemoryRepository() *memoryRepository {
-	return &memoryRepository{records: make(map[string]models.Record), inApp: make(map[string]models.InAppNotification)}
+	return &memoryRepository{
+		records:   make(map[string]models.Record),
+		inApp:     make(map[string]models.InAppNotification),
+		userRoles: make(map[string]string),
+	}
+}
+
+func (r *memoryRepository) HasActiveAdmins(context.Context) (bool, error) {
+	return r.hasAdmins, nil
+}
+
+func (r *memoryRepository) GetUserRole(_ context.Context, userID string) (string, error) {
+	if role, exists := r.userRoles[userID]; exists {
+		return role, nil
+	}
+	return "customer", nil
 }
 
 func (r *memoryRepository) GetPreference(_ context.Context, userID string) (*models.Preference, error) {
@@ -73,29 +90,29 @@ func (r *memoryRepository) CreateInAppNotification(_ context.Context, notificati
 	return true, nil
 }
 
-func (r *memoryRepository) ListInAppNotifications(_ context.Context, userID string, size int) ([]models.InAppNotification, error) {
+func (r *memoryRepository) ListInAppNotifications(_ context.Context, userID, role string, size int) ([]models.InAppNotification, error) {
 	items := make([]models.InAppNotification, 0)
 	for _, item := range r.inApp {
-		if item.UserID == userID && len(items) < size {
+		if (item.UserID == userID || role == "admin" && item.AudienceRole == "admin") && len(items) < size {
 			items = append(items, item)
 		}
 	}
 	return items, nil
 }
 
-func (r *memoryRepository) CountUnreadInAppNotifications(_ context.Context, userID string) (int64, error) {
+func (r *memoryRepository) CountUnreadInAppNotifications(_ context.Context, userID, role string) (int64, error) {
 	var count int64
 	for _, item := range r.inApp {
-		if item.UserID == userID && !item.IsRead {
+		if (item.UserID == userID || role == "admin" && item.AudienceRole == "admin") && !item.IsRead {
 			count++
 		}
 	}
 	return count, nil
 }
 
-func (r *memoryRepository) MarkInAppNotificationRead(_ context.Context, userID, id string, readAt time.Time) (bool, error) {
+func (r *memoryRepository) MarkInAppNotificationRead(_ context.Context, userID, role, id string, readAt time.Time) (bool, error) {
 	for eventID, item := range r.inApp {
-		if item.UserID == userID && item.ID == id {
+		if (item.UserID == userID || role == "admin" && item.AudienceRole == "admin") && item.ID == id {
 			item.IsRead = true
 			item.ReadAt = &readAt
 			r.inApp[eventID] = item
@@ -105,10 +122,10 @@ func (r *memoryRepository) MarkInAppNotificationRead(_ context.Context, userID, 
 	return false, nil
 }
 
-func (r *memoryRepository) MarkAllInAppNotificationsRead(_ context.Context, userID string, readAt time.Time) (int64, error) {
+func (r *memoryRepository) MarkAllInAppNotificationsRead(_ context.Context, userID, role string, readAt time.Time) (int64, error) {
 	var updated int64
 	for eventID, item := range r.inApp {
-		if item.UserID == userID && !item.IsRead {
+		if (item.UserID == userID || role == "admin" && item.AudienceRole == "admin") && !item.IsRead {
 			item.IsRead = true
 			item.ReadAt = &readAt
 			r.inApp[eventID] = item
@@ -167,6 +184,9 @@ func TestHandleUserCreatedHonorsDisabledPreference(t *testing.T) {
 	if _, exists := repository.inApp["event-1"]; !exists {
 		t.Fatal("expected in-app registration notification")
 	}
+	if _, exists := repository.inApp["event-1:admin"]; exists {
+		t.Fatal("did not expect an admin notification when there are no admins")
+	}
 }
 
 func TestHandleUserCreatedSendsOnceForDuplicateEvent(t *testing.T) {
@@ -187,11 +207,11 @@ func TestHandleUserCreatedSendsOnceForDuplicateEvent(t *testing.T) {
 	}
 }
 
-func TestHandleUserCreatedNotifiesAdminsOncePerRecipient(t *testing.T) {
+func TestHandleUserCreatedStoresOneAdminRoleNotification(t *testing.T) {
 	repository := newMemoryRepository()
+	repository.hasAdmins = true
 	service := NewNotificationService(repository, &recordingEmailSender{})
 	event := testEvent()
-	event.AdminUserIDs = []string{"admin-1", "admin-2", "admin-1", event.UserID, ""}
 
 	for range 2 {
 		if err := service.HandleUserCreated(context.Background(), event); err != nil {
@@ -199,20 +219,46 @@ func TestHandleUserCreatedNotifiesAdminsOncePerRecipient(t *testing.T) {
 		}
 	}
 
-	for _, adminID := range []string{"admin-1", "admin-2"} {
-		notification, exists := repository.inApp[event.EventID+":"+adminID]
-		if !exists {
-			t.Fatalf("expected registration notification for %s", adminID)
-		}
-		if notification.UserID != adminID || notification.Title != "New user registered" {
-			t.Fatalf("unexpected admin notification: %+v", notification)
-		}
-		if !strings.Contains(notification.Message, event.Name) || !strings.Contains(notification.Message, event.Email) {
-			t.Fatalf("notification does not identify the new user: %q", notification.Message)
-		}
+	notification, exists := repository.inApp[event.EventID+":admin"]
+	if !exists {
+		t.Fatal("expected a role-targeted registration notification")
 	}
-	if got := len(repository.inApp); got != 3 {
-		t.Fatalf("expected one welcome notification and two admin notifications, got %d", got)
+	if notification.UserID != "" || notification.AudienceRole != "admin" || notification.Title != "New user registered" {
+		t.Fatalf("unexpected admin notification: %+v", notification)
+	}
+	if !strings.Contains(notification.Message, event.Name) || !strings.Contains(notification.Message, event.Email) {
+		t.Fatalf("notification does not identify the new user: %q", notification.Message)
+	}
+	if got := len(repository.inApp); got != 2 {
+		t.Fatalf("expected one welcome notification and one admin notification, got %d", got)
+	}
+}
+
+func TestRoleTargetedNotificationsRemainPrivateToAdmins(t *testing.T) {
+	repository := newMemoryRepository()
+	repository.hasAdmins = true
+	repository.userRoles["admin-1"] = "admin"
+	repository.userRoles["user-1"] = "customer"
+	service := NewNotificationService(repository, &recordingEmailSender{})
+
+	if err := service.HandleUserCreated(context.Background(), testEvent()); err != nil {
+		t.Fatal(err)
+	}
+
+	adminResponse, err := service.InAppNotifications(context.Background(), "admin-1", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(adminResponse.Items) != 1 || adminResponse.Items[0].AudienceRole != "admin" {
+		t.Fatalf("admin should receive the role-targeted alert, got %+v", adminResponse.Items)
+	}
+
+	customerResponse, err := service.InAppNotifications(context.Background(), "user-1", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(customerResponse.Items) != 1 || customerResponse.Items[0].UserID != "user-1" {
+		t.Fatalf("customer should receive only their private welcome notification, got %+v", customerResponse.Items)
 	}
 }
 
