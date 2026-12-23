@@ -8,11 +8,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const (
-	SpanIDHeader       = "X-Span-ID"
-	ParentSpanIDHeader = "X-Parent-Span-ID"
-)
-
 func Span() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		parentSpanID := c.GetHeader(SpanIDHeader)

@@ -14,18 +14,18 @@ func EnableCORS(allowedOrigins []string) gin.HandlerFunc {
 	}
 
 	return func(c *gin.Context) {
-		origin := c.GetHeader("Origin")
+		origin := c.GetHeader(OriginHeader)
 		if origin != "" {
 			if _, ok := allowed[origin]; ok {
-				c.Writer.Header().Set("Access-Control-Allow-Origin", origin)
-				c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
-				c.Writer.Header().Set("Vary", "Origin")
+				c.Writer.Header().Set(AccessControlAllowOrigin, origin)
+				c.Writer.Header().Set(AccessControlAllowCredentials, "true")
+				c.Writer.Header().Set(VaryHeader, OriginHeader)
 			}
 		}
 
-		c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		c.Writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Correlation-ID, X-Trace-ID, X-Span-ID")
-		c.Writer.Header().Set("Access-Control-Expose-Headers", "X-Correlation-ID, X-Trace-ID, X-Span-ID, X-Parent-Span-ID")
+		c.Writer.Header().Set(AccessControlAllowMethods, "GET, POST, PUT, DELETE, OPTIONS")
+		c.Writer.Header().Set(AccessControlAllowHeaders, ContentTypeHeader+", "+AuthorizationHeader+", "+CorrelationIDHeader+", "+TraceIDHeader+", "+SpanIDHeader)
+		c.Writer.Header().Set(AccessControlExposeHeaders, CorrelationIDHeader+", "+TraceIDHeader+", "+SpanIDHeader+", "+ParentSpanIDHeader)
 
 		if c.Request.Method == "OPTIONS" {
 			c.AbortWithStatus(http.StatusNoContent)

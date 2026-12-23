@@ -14,10 +14,15 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
+const (
+	OTLPEndpointEnv     = "OTEL_EXPORTER_OTLP_ENDPOINT"
+	DefaultOTLPEndpoint = "otel-collector:4317"
+)
+
 func Init(ctx context.Context, serviceName string) (*sdktrace.TracerProvider, error) {
-	endpoint := strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+	endpoint := strings.TrimSpace(os.Getenv(OTLPEndpointEnv))
 	if endpoint == "" {
-		endpoint = "otel-collector:4317"
+		endpoint = DefaultOTLPEndpoint
 	}
 	endpoint = strings.TrimPrefix(strings.TrimPrefix(endpoint, "https://"), "http://")
 

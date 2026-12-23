@@ -19,14 +19,14 @@ func New(handler *handlers.NotificationHandler, secret string, origins []string,
 	r.Use(middleware.Span())
 	r.Use(middleware.RequestLogging(log))
 	r.Use(func(c *gin.Context) {
-		origin := c.GetHeader("Origin")
+		origin := c.GetHeader(middleware.OriginHeader)
 		for _, allowed := range origins {
 			if origin == allowed {
-				c.Writer.Header().Set("Access-Control-Allow-Origin", origin)
-				c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
-				c.Writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Correlation-ID, X-Trace-ID, X-Span-ID")
-				c.Writer.Header().Set("Access-Control-Expose-Headers", "X-Correlation-ID, X-Trace-ID, X-Span-ID, X-Parent-Span-ID")
-				c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, PUT, PATCH, OPTIONS")
+				c.Writer.Header().Set(middleware.AccessControlAllowOrigin, origin)
+				c.Writer.Header().Set(middleware.AccessControlAllowCredentials, "true")
+				c.Writer.Header().Set(middleware.AccessControlAllowHeaders, middleware.ContentTypeHeader+", "+middleware.AuthorizationHeader+", "+middleware.CorrelationIDHeader+", "+middleware.TraceIDHeader+", "+middleware.SpanIDHeader)
+				c.Writer.Header().Set(middleware.AccessControlExposeHeaders, middleware.CorrelationIDHeader+", "+middleware.TraceIDHeader+", "+middleware.SpanIDHeader+", "+middleware.ParentSpanIDHeader)
+				c.Writer.Header().Set(middleware.AccessControlAllowMethods, "GET, PUT, PATCH, OPTIONS")
 				break
 			}
 		}

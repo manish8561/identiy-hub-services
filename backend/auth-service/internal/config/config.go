@@ -5,6 +5,39 @@ import (
 	"strings"
 )
 
+const (
+	EnvPort                           = "PORT"
+	EnvMongoURI                       = "MONGO_URI"
+	EnvMongoDB                        = "MONGO_DB"
+	EnvJWTSecret                      = "JWT_SECRET"
+	EnvKafkaBrokers                   = "KAFKA_BROKERS"
+	EnvKafkaClientID                  = "KAFKA_CLIENT_ID"
+	EnvKafkaTopicUserCreated          = "KAFKA_TOPIC_USER_CREATED"
+	EnvKafkaTopicUserUpdated          = "KAFKA_TOPIC_USER_UPDATED"
+	EnvKafkaTopicUserDeleted          = "KAFKA_TOPIC_USER_DELETED"
+	EnvKafkaTopicAccountNotifications = "KAFKA_TOPIC_ACCOUNT_NOTIFICATIONS"
+	EnvCookieSecure                   = "COOKIE_SECURE"
+	EnvCookieMaxAge                   = "COOKIE_MAX_AGE"
+	EnvCookieSameSite                 = "COOKIE_SAME_SITE"
+	EnvCookieDomain                   = "COOKIE_DOMAIN"
+	EnvFrontendURL                    = "FRONTEND_URL"
+	EnvAllowedOrigins                 = "ALLOWED_ORIGINS"
+
+	DefaultPort                           = "8081"
+	DefaultMongoURI                       = "mongodb://localhost:27017"
+	DefaultMongoDB                        = "auth_db"
+	DefaultJWTSecret                      = "your-secret-key"
+	DefaultKafkaClientID                  = "auth-service"
+	DefaultKafkaTopicUserCreated          = "user.created.v1"
+	DefaultKafkaTopicUserUpdated          = "user.updated.v1"
+	DefaultKafkaTopicUserDeleted          = "user.deleted.v1"
+	DefaultKafkaTopicAccountNotifications = "account.notifications.v1"
+	DefaultCookieMaxAge                   = 24 * 60 * 60
+	DefaultCookieSameSite                 = "Lax"
+	DefaultFrontendURL                    = "http://localhost:4200"
+	DefaultAllowedOrigins                 = "http://localhost:4200,http://localhost:8085"
+)
+
 // Config holds all configuration for the auth service
 type Config struct {
 	Port                           string
@@ -28,22 +61,22 @@ type Config struct {
 // LoadConfig loads configuration from environment variables
 func LoadConfig() *Config {
 	return &Config{
-		Port:                           getEnv("PORT", "8081"),
-		MongoURI:                       getEnv("MONGO_URI", "mongodb://localhost:27017"),
-		MongoDB:                        getEnv("MONGO_DB", "auth_db"),
-		JWTSecret:                      getEnv("JWT_SECRET", "your-secret-key"),
-		KafkaBrokers:                   getEnv("KAFKA_BROKERS", ""),
-		KafkaClientID:                  getEnv("KAFKA_CLIENT_ID", "auth-service"),
-		KafkaTopicUserCreated:          getEnv("KAFKA_TOPIC_USER_CREATED", "user.created.v1"),
-		KafkaTopicUserUpdated:          getEnv("KAFKA_TOPIC_USER_UPDATED", "user.updated.v1"),
-		KafkaTopicUserDeleted:          getEnv("KAFKA_TOPIC_USER_DELETED", "user.deleted.v1"),
-		KafkaTopicAccountNotifications: getEnv("KAFKA_TOPIC_ACCOUNT_NOTIFICATIONS", "account.notifications.v1"),
-		CookieSecure:                   parseBoolEnv(os.Getenv("COOKIE_SECURE"), false),
-		CookieMaxAge:                   parseIntEnv(os.Getenv("COOKIE_MAX_AGE"), 24*60*60),
-		CookieSameSite:                 getEnv("COOKIE_SAME_SITE", "Lax"),
-		CookieDomain:                   getEnv("COOKIE_DOMAIN", ""),
-		FrontendURL:                    strings.TrimRight(getEnv("FRONTEND_URL", "http://localhost:4200"), "/"),
-		AllowedOrigins:                 splitCSV(getEnv("ALLOWED_ORIGINS", "http://localhost:4200,http://localhost:8085")),
+		Port:                           getEnv(EnvPort, DefaultPort),
+		MongoURI:                       getEnv(EnvMongoURI, DefaultMongoURI),
+		MongoDB:                        getEnv(EnvMongoDB, DefaultMongoDB),
+		JWTSecret:                      getEnv(EnvJWTSecret, DefaultJWTSecret),
+		KafkaBrokers:                   getEnv(EnvKafkaBrokers, ""),
+		KafkaClientID:                  getEnv(EnvKafkaClientID, DefaultKafkaClientID),
+		KafkaTopicUserCreated:          getEnv(EnvKafkaTopicUserCreated, DefaultKafkaTopicUserCreated),
+		KafkaTopicUserUpdated:          getEnv(EnvKafkaTopicUserUpdated, DefaultKafkaTopicUserUpdated),
+		KafkaTopicUserDeleted:          getEnv(EnvKafkaTopicUserDeleted, DefaultKafkaTopicUserDeleted),
+		KafkaTopicAccountNotifications: getEnv(EnvKafkaTopicAccountNotifications, DefaultKafkaTopicAccountNotifications),
+		CookieSecure:                   parseBoolEnv(os.Getenv(EnvCookieSecure), false),
+		CookieMaxAge:                   parseIntEnv(os.Getenv(EnvCookieMaxAge), DefaultCookieMaxAge),
+		CookieSameSite:                 getEnv(EnvCookieSameSite, DefaultCookieSameSite),
+		CookieDomain:                   getEnv(EnvCookieDomain, ""),
+		FrontendURL:                    strings.TrimRight(getEnv(EnvFrontendURL, DefaultFrontendURL), "/"),
+		AllowedOrigins:                 splitCSV(getEnv(EnvAllowedOrigins, DefaultAllowedOrigins)),
 	}
 }
 

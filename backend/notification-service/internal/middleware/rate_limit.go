@@ -81,8 +81,8 @@ func RateLimit() gin.HandlerFunc {
 	limiter := newRateLimiter(defaultRateLimitRPS, defaultRateLimitBurst)
 	return func(c *gin.Context) {
 		if !limiter.allow(clientIP(c.Request)) {
-			c.Header("Content-Type", "text/plain; charset=utf-8")
-			c.Header("Retry-After", strconv.Itoa(int(math.Ceil(1/defaultRateLimitRPS))))
+			c.Header(ContentTypeHeader, "text/plain; charset=utf-8")
+			c.Header(RetryAfterHeader, strconv.Itoa(int(math.Ceil(1/defaultRateLimitRPS))))
 			c.String(http.StatusTooManyRequests, "rate limit exceeded")
 			c.Abort()
 			return
@@ -92,12 +92,12 @@ func RateLimit() gin.HandlerFunc {
 }
 
 func clientIP(r *http.Request) string {
-	for _, forwarded := range strings.Split(r.Header.Get("X-Forwarded-For"), ",") {
+	for _, forwarded := range strings.Split(r.Header.Get(ForwardedForHeader), ",") {
 		if ip := strings.TrimSpace(forwarded); ip != "" {
 			return ip
 		}
 	}
-	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {
+	if ip := strings.TrimSpace(r.Header.Get(RealIPHeader)); ip != "" {
 		return ip
 	}
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {

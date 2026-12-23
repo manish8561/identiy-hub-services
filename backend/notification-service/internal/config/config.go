@@ -5,6 +5,37 @@ import (
 	"strings"
 )
 
+const (
+	EnvPort                           = "PORT"
+	EnvMongoURI                       = "MONGO_URI"
+	EnvMongoDB                        = "MONGO_DB"
+	EnvJWTSecret                      = "JWT_SECRET"
+	EnvKafkaBrokers                   = "KAFKA_BROKERS"
+	EnvKafkaGroupID                   = "KAFKA_GROUP_ID"
+	EnvKafkaClientID                  = "KAFKA_CLIENT_ID"
+	EnvKafkaTopicUserCreated          = "KAFKA_TOPIC_USER_CREATED"
+	EnvKafkaTopicAccountNotifications = "KAFKA_TOPIC_ACCOUNT_NOTIFICATIONS"
+	EnvKafkaDLQTopic                  = "KAFKA_DLQ_TOPIC"
+	EnvSMTPHost                       = "SMTP_HOST"
+	EnvSMTPPort                       = "SMTP_PORT"
+	EnvSMTPUsername                   = "SMTP_USERNAME"
+	EnvSMTPPassword                   = "SMTP_PASSWORD"
+	EnvEmailFrom                      = "EMAIL_FROM"
+	EnvAllowedOrigins                 = "ALLOWED_ORIGINS"
+
+	DefaultPort                           = "8083"
+	DefaultMongoURI                       = "mongodb://localhost:27017"
+	DefaultMongoDB                        = "notification_db"
+	DefaultJWTSecret                      = "your-secret-key"
+	DefaultKafkaGroupID                   = "notification-service-group"
+	DefaultKafkaClientID                  = "notification-service"
+	DefaultKafkaTopicUserCreated          = "user.created.v1"
+	DefaultKafkaTopicAccountNotifications = "account.notifications.v1"
+	DefaultKafkaDLQTopic                  = "user.events.notification-service.dlq"
+	DefaultSMTPPort                       = "587"
+	DefaultAllowedOrigins                 = "http://localhost:4200,http://localhost:8085"
+)
+
 type Config struct {
 	Port                      string
 	MongoURI                  string
@@ -26,22 +57,22 @@ type Config struct {
 
 func Load() Config {
 	return Config{
-		Port:                      env("PORT", "8083"),
-		MongoURI:                  env("MONGO_URI", "mongodb://localhost:27017"),
-		MongoDB:                   env("MONGO_DB", "notification_db"),
-		JWTSecret:                 env("JWT_SECRET", "your-secret-key"),
-		KafkaBrokers:              env("KAFKA_BROKERS", ""),
-		KafkaGroupID:              env("KAFKA_GROUP_ID", "notification-service-group"),
-		KafkaClientID:             env("KAFKA_CLIENT_ID", "notification-service"),
-		TopicUserCreated:          env("KAFKA_TOPIC_USER_CREATED", "user.created.v1"),
-		TopicAccountNotifications: env("KAFKA_TOPIC_ACCOUNT_NOTIFICATIONS", "account.notifications.v1"),
-		KafkaDLQTopic:             env("KAFKA_DLQ_TOPIC", "user.events.notification-service.dlq"),
-		SMTPHost:                  env("SMTP_HOST", ""),
-		SMTPPort:                  env("SMTP_PORT", "587"),
-		SMTPUsername:              env("SMTP_USERNAME", ""),
-		SMTPPassword:              env("SMTP_PASSWORD", ""),
-		EmailFrom:                 env("EMAIL_FROM", ""),
-		AllowedOrigins:            splitCSV(env("ALLOWED_ORIGINS", "http://localhost:4200,http://localhost:8085")),
+		Port:                      env(EnvPort, DefaultPort),
+		MongoURI:                  env(EnvMongoURI, DefaultMongoURI),
+		MongoDB:                   env(EnvMongoDB, DefaultMongoDB),
+		JWTSecret:                 env(EnvJWTSecret, DefaultJWTSecret),
+		KafkaBrokers:              env(EnvKafkaBrokers, ""),
+		KafkaGroupID:              env(EnvKafkaGroupID, DefaultKafkaGroupID),
+		KafkaClientID:             env(EnvKafkaClientID, DefaultKafkaClientID),
+		TopicUserCreated:          env(EnvKafkaTopicUserCreated, DefaultKafkaTopicUserCreated),
+		TopicAccountNotifications: env(EnvKafkaTopicAccountNotifications, DefaultKafkaTopicAccountNotifications),
+		KafkaDLQTopic:             env(EnvKafkaDLQTopic, DefaultKafkaDLQTopic),
+		SMTPHost:                  env(EnvSMTPHost, ""),
+		SMTPPort:                  env(EnvSMTPPort, DefaultSMTPPort),
+		SMTPUsername:              env(EnvSMTPUsername, ""),
+		SMTPPassword:              env(EnvSMTPPassword, ""),
+		EmailFrom:                 env(EnvEmailFrom, ""),
+		AllowedOrigins:            splitCSV(env(EnvAllowedOrigins, DefaultAllowedOrigins)),
 	}
 }
 

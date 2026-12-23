@@ -8,8 +8,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const TraceIDHeader = "X-Trace-ID"
-
 func TraceID() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id := c.GetHeader(TraceIDHeader)

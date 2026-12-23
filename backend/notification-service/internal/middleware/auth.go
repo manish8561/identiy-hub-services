@@ -15,7 +15,7 @@ func CookieAuth(secret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		tokenValue, _ := c.Cookie("access_token")
 		if tokenValue == "" {
-			tokenValue = bearerToken(c.GetHeader("Authorization"))
+			tokenValue = bearerToken(c.GetHeader(AuthorizationHeader))
 		}
 		if tokenValue == "" {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authorization token is required"})

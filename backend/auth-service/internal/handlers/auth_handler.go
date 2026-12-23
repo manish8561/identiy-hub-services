@@ -3,6 +3,7 @@ package handlers
 import (
 	"auth-service/internal/config"
 	"auth-service/internal/logger"
+	"auth-service/internal/middleware"
 	"auth-service/internal/models"
 	"auth-service/internal/services"
 	"errors"
@@ -11,11 +12,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
-)
-
-const (
-	XTraceIDHeader       = "X-Trace-ID"
-	XCorrelationIDHeader = "X-Correlation-ID"
 )
 
 // AuthHandler handles HTTP requests for authentication operations
@@ -97,8 +93,8 @@ func (h *AuthHandler) Register(c *gin.Context) {
 
 	response, err := h.authService.Register(
 		req,
-		c.GetHeader(XTraceIDHeader),
-		c.GetHeader(XCorrelationIDHeader),
+		c.GetHeader(middleware.TraceIDHeader),
+		c.GetHeader(middleware.CorrelationIDHeader),
 	)
 	if err != nil {
 		h.logger.Warn("Registration failed",
@@ -231,8 +227,8 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		token,
 		req.CurrentPassword,
 		req.NewPassword,
-		c.GetHeader(XTraceIDHeader),
-		c.GetHeader(XCorrelationIDHeader),
+		c.GetHeader(middleware.TraceIDHeader),
+		c.GetHeader(middleware.CorrelationIDHeader),
 	); err != nil {
 		switch {
 		case errors.Is(err, services.ErrInvalidCurrentPassword):
@@ -263,7 +259,7 @@ func (h *AuthHandler) VerifyEmail(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.VerifyEmail(req.Token, c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader)); err != nil {
+	if err := h.authService.VerifyEmail(req.Token, c.GetHeader(middleware.TraceIDHeader), c.GetHeader(middleware.CorrelationIDHeader)); err != nil {
 		h.writeActionError(c, "verify email", err)
 		return
 	}
@@ -276,7 +272,7 @@ func (h *AuthHandler) ResendVerification(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.ResendVerification(req.Email, c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader)); err != nil {
+	if err := h.authService.ResendVerification(req.Email, c.GetHeader(middleware.TraceIDHeader), c.GetHeader(middleware.CorrelationIDHeader)); err != nil {
 		var deliveryErr *services.EmailDeliveryError
 		if errors.As(err, &deliveryErr) {
 			h.logger.Error("Verification email delivery failed", zap.Error(deliveryErr))
@@ -296,7 +292,7 @@ func (h *AuthHandler) RequestPasswordReset(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.RequestPasswordReset(req.Email, c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader)); err != nil {
+	if err := h.authService.RequestPasswordReset(req.Email, c.GetHeader(middleware.TraceIDHeader), c.GetHeader(middleware.CorrelationIDHeader)); err != nil {
 		var deliveryErr *services.EmailDeliveryError
 		if errors.As(err, &deliveryErr) {
 			h.logger.Error("Password reset email delivery failed", zap.Error(deliveryErr))
@@ -316,7 +312,7 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.authService.ResetPassword(req.Token, req.NewPassword, c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader)); err != nil {
+	if err := h.authService.ResetPassword(req.Token, req.NewPassword, c.GetHeader(middleware.TraceIDHeader), c.GetHeader(middleware.CorrelationIDHeader)); err != nil {
 		h.writeActionError(c, "reset password", err)
 		return
 	}
@@ -341,7 +337,7 @@ func (h *AuthHandler) SetAccountStatus(c *gin.Context) {
 	}
 	if err := h.authService.SetAccountStatus(
 		validation.UserID, c.Param("id"), req.Status,
-		c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader),
+		c.GetHeader(middleware.TraceIDHeader), c.GetHeader(middleware.CorrelationIDHeader),
 	); err != nil {
 		switch {
 		case errors.Is(err, services.ErrForbidden):
@@ -379,7 +375,7 @@ func (h *AuthHandler) UpdateUserByAdmin(c *gin.Context) {
 	}
 	if err := h.authService.UpdateUserByAdmin(
 		validation.UserID, c.Param("id"), req,
-		c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader),
+		c.GetHeader(middleware.TraceIDHeader), c.GetHeader(middleware.CorrelationIDHeader),
 	); err != nil {
 		switch {
 		case errors.Is(err, services.ErrForbidden):
@@ -438,7 +434,7 @@ func (h *AuthHandler) UpdateOwnProfile(c *gin.Context) {
 	}
 	emailChanged, err := h.authService.UpdateOwnProfile(
 		token, req.Name, req.Email, req.CurrentPassword,
-		c.GetHeader(XTraceIDHeader), c.GetHeader(XCorrelationIDHeader),
+		c.GetHeader(middleware.TraceIDHeader), c.GetHeader(middleware.CorrelationIDHeader),
 	)
 	if err != nil {
 		if emailChanged {
@@ -574,7 +570,7 @@ func (h *AuthHandler) extractToken(c *gin.Context) string {
 		return bodyToken.Token
 	}
 
-	authHeader := c.GetHeader("Authorization")
+	authHeader := c.GetHeader(middleware.AuthorizationHeader)
 	if strings.HasPrefix(authHeader, "Bearer ") {
 		return strings.TrimPrefix(authHeader, "Bearer ")
 	}

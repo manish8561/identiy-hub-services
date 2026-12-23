@@ -80,7 +80,7 @@ func extractToken(c *gin.Context) string {
 		return cookie
 	}
 
-	authHeader := c.GetHeader("Authorization")
+	authHeader := c.GetHeader(AuthorizationHeader)
 	if strings.HasPrefix(authHeader, "Bearer ") {
 		return strings.TrimPrefix(authHeader, "Bearer ")
 	}

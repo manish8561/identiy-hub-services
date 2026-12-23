@@ -7,8 +7,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const CorrelationIDHeader = "X-Correlation-ID"
-
 func CorrelationID() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id := c.GetHeader(CorrelationIDHeader)
