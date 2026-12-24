@@ -30,7 +30,7 @@
               <button
                 *ngIf="!editingProfile"
                 type="button"
-                class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
+                class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark"
                 (click)="startEditingProfile()"
               >
                 Edit profile
@@ -50,7 +50,7 @@
                       type="text"
                       formControlName="name"
                       autocomplete="name"
-                      class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-emerald-600"
+                      class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-brand"
                       [attr.aria-invalid]="
                         profileForm.controls['name'].invalid &&
                         profileForm.controls['name'].touched
@@ -72,7 +72,7 @@
                       type="email"
                       formControlName="email"
                       autocomplete="email"
-                      class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-emerald-600"
+                      class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-brand"
                       [attr.aria-invalid]="
                         profileForm.controls['email'].invalid &&
                         profileForm.controls['email'].touched
@@ -97,7 +97,7 @@
                       type="password"
                       formControlName="currentPassword"
                       autocomplete="current-password"
-                      class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-emerald-600"
+                      class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-brand"
                     />
                     <span
                       *ngIf="
@@ -114,7 +114,7 @@
                   <button
                     type="submit"
                     [disabled]="savingProfile"
-                    class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {{ savingProfile ? "Saving..." : "Save changes" }}
                   </button>
@@ -153,7 +153,7 @@
                     <button
                       *ngIf="user.emailVerified === false"
                       type="button"
-                      class="font-medium text-emerald-800 underline"
+                      class="font-medium text-brand-dark underline"
                       (click)="resendVerification()"
                     >
                       Resend verification
@@ -202,7 +202,7 @@
                 type="password"
                 formControlName="currentPassword"
                 autocomplete="current-password"
-                class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-emerald-600"
+                class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-brand"
                 [attr.aria-invalid]="
                   passwordForm.controls['currentPassword'].invalid &&
                   passwordForm.controls['currentPassword'].touched
@@ -225,7 +225,7 @@
                   type="password"
                   formControlName="newPassword"
                   autocomplete="new-password"
-                  class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-emerald-600"
+                  class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-brand"
                   [attr.aria-invalid]="
                     passwordForm.controls['newPassword'].invalid &&
                     passwordForm.controls['newPassword'].touched
@@ -247,7 +247,7 @@
                   type="password"
                   formControlName="confirmPassword"
                   autocomplete="new-password"
-                  class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-emerald-600"
+                  class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-brand"
                   [attr.aria-invalid]="
                     passwordForm.hasError('passwordMismatch') &&
                     passwordForm.controls['confirmPassword'].touched
@@ -267,7 +267,7 @@
             <button
               type="submit"
               [disabled]="savingPassword"
-              class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+              class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
             >
               {{ savingPassword ? "Changing..." : "Change password" }}
             </button>
@@ -362,7 +362,7 @@
             >
               <button
                 type="button"
-                class="text-sm font-medium text-emerald-800 disabled:text-gray-400"
+                class="text-sm font-medium text-brand-dark disabled:text-gray-400"
                 [disabled]="history.page <= 1"
                 (click)="changeHistoryPage(history.page - 1)"
               >
@@ -373,7 +373,7 @@
               >
               <button
                 type="button"
-                class="text-sm font-medium text-emerald-800 disabled:text-gray-400"
+                class="text-sm font-medium text-brand-dark disabled:text-gray-400"
                 [disabled]="history.page * history.size >= history.total"
                 (click)="changeHistoryPage(history.page + 1)"
               >

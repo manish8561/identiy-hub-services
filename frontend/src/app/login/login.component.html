@@ -1,6 +1,9 @@
 <div class="login-container">
   <div class="login-card">
-    <h2>Login</h2>
+    <div class="auth-heading">
+      <h2>Welcome back</h2>
+      <p>Sign in to manage your Identity Hub account.</p>
+    </div>
     <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
       <div class="form-group">
         <label for="email">Email</label>
@@ -41,14 +44,14 @@
     <div class="mt-4 flex flex-wrap justify-center gap-4 text-sm">
       <button
         type="button"
-        class="text-blue-700 underline"
+        class="text-brand-dark underline hover:text-brand"
         (click)="requestPasswordReset()"
       >
         {{ resetRequested ? "Send reset email again" : "Forgot password?" }}
       </button>
       <button
         type="button"
-        class="text-blue-700 underline"
+        class="text-brand-dark underline hover:text-brand"
         (click)="resendVerification()"
       >
         {{ verificationResent ? "Resend verification email" : "Verify your email" }}

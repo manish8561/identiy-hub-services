@@ -1,12 +1,13 @@
-<nav class="bg-white shadow-sm">
+<nav class="border-b border-slate-200 bg-white shadow-sm">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex justify-between h-16">
       <div class="flex">
         <div class="flex-shrink-0 flex items-center">
-          <h1 class="text-xl font-bold text-gray-900">Dashboard</h1>
+          <span class="mr-3 flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-sm font-bold text-white shadow-sm">IH</span>
+          <h1 class="text-lg font-bold tracking-tight text-gray-900">Identity Hub</h1>
         </div>
         <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
-          <a routerLink="/dashboard" routerLinkActive="border-indigo-500 text-gray-900" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+          <a routerLink="/dashboard" routerLinkActive="border-brand text-gray-900" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
             Overview
           </a>
           <a href="#" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
@@ -19,7 +20,7 @@
       </div>
       <div class="hidden sm:ml-6 sm:flex sm:items-center">
         <div *ngIf="isAuthenticated" class="relative notification-dropdown">
-          <button (click)="toggleNotifications()" type="button" class="relative bg-white p-1 rounded-full text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 mr-4" aria-controls="notification-menu" [attr.aria-expanded]="isNotificationsOpen">
+          <button (click)="toggleNotifications()" type="button" class="relative bg-white p-1 rounded-full text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand mr-4" aria-controls="notification-menu" [attr.aria-expanded]="isNotificationsOpen">
             <span class="sr-only">View notifications</span>
             <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
@@ -32,7 +33,7 @@
           <div *ngIf="isNotificationsOpen" id="notification-menu" class="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 z-50" role="region" aria-label="Notifications">
             <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
               <h2 class="text-sm font-semibold text-gray-900">Notifications</h2>
-              <button type="button" (click)="markAllAsRead()" [disabled]="unreadCount === 0" class="text-xs text-indigo-600 hover:text-indigo-800 disabled:text-gray-400 disabled:cursor-not-allowed">
+              <button type="button" (click)="markAllAsRead()" [disabled]="unreadCount === 0" class="text-xs text-brand hover:text-brand-dark disabled:text-gray-400 disabled:cursor-not-allowed">
                 Mark all read
               </button>
             </div>
@@ -41,9 +42,9 @@
               You have no notifications.
             </div>
             <div *ngIf="!notificationError && notifications.length > 0" class="max-h-96 overflow-y-auto">
-              <button *ngFor="let notification of notifications" type="button" (click)="markAsRead(notification)" class="w-full text-left px-4 py-3 border-b border-gray-100 last:border-b-0 hover:bg-gray-50" [class.bg-indigo-50]="!notification.isRead">
+              <button *ngFor="let notification of notifications" type="button" (click)="markAsRead(notification)" class="w-full text-left px-4 py-3 border-b border-gray-100 last:border-b-0 hover:bg-gray-50" [class.bg-brand-light]="!notification.isRead">
                 <span class="flex items-start gap-2">
-                  <span *ngIf="!notification.isRead" class="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full bg-indigo-600" aria-label="Unread"></span>
+                  <span *ngIf="!notification.isRead" class="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full bg-brand" aria-label="Unread"></span>
                   <span class="min-w-0">
                     <span class="block text-sm font-medium text-gray-900">{{ notification.title }}</span>
                     <span class="mt-1 block text-sm text-gray-600">{{ notification.message }}</span>
@@ -58,9 +59,9 @@
         <!-- Profile dropdown -->
         <div class="ml-3 relative profile-dropdown">
           <div>
-            <button (click)="toggleDropdown()" type="button" class="bg-white rounded-full flex text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" id="user-menu-button" aria-expanded="false" aria-haspopup="true">
+            <button (click)="toggleDropdown()" type="button" class="bg-white rounded-full flex text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand" id="user-menu-button" aria-expanded="false" aria-haspopup="true">
               <span class="sr-only">Open user menu</span>
-              <div class="h-8 w-8 rounded-full bg-indigo-600 flex items-center justify-center">
+              <div class="h-8 w-8 rounded-full bg-brand flex items-center justify-center">
                 <span class="text-sm font-medium text-white">{{ getUserInitials() }}</span>
               </div>
             </button>

@@ -5,7 +5,15 @@ module.exports = {
     "./projects/**/*.{html,ts}"
   ],
   theme: {
-    extend: {},
+    extend: {
+      colors: {
+        brand: {
+          DEFAULT: "#dd0031",
+          dark: "#b00027",
+          light: "#fff1f3",
+        },
+      },
+    },
   },
   plugins: [],
   corePlugins: {
