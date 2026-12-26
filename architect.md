@@ -216,7 +216,7 @@ Proposed follow-up work. Items are prioritized; higher priority should land befo
 ### P2 — Product and infrastructure
 
 1. **Additional notification channels** — Extend beyond email (SMS, push, WhatsApp) with isolated provider adapters and failure/retry tests.
-2. **Kubernetes / Helm** — Manifests or charts with environment-specific overlays (dev, test, prod) when scaling beyond Compose.
+2. **Kubernetes / Helm** — Manifests or charts with environment-specific overlays (dev, test, prod) when scaling beyond Compose. Include dev prod overlays.
 3. **Load balancing and service discovery** — Evaluate when running multiple replicas of each service.
 4. **Circuit breakers** for synchronous gateway → service calls (alongside timeouts).
 5. **External identity federation** — Add OIDC/SAML integration for enterprise sign-in, account linking, just-in-time provisioning, and explicit local/enterprise account ownership rules.
