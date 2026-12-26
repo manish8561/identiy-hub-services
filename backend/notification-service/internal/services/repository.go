@@ -18,6 +18,7 @@ type Repository interface {
 	ListRecords(context.Context, string, int, int) ([]models.Record, int64, error)
 	CreateInAppNotification(context.Context, models.InAppNotification) (bool, error)
 	ListInAppNotifications(context.Context, string, string, int) ([]models.InAppNotification, error)
+	ListInAppNotificationHistory(context.Context, string, string, int, int) ([]models.InAppNotification, int64, error)
 	CountUnreadInAppNotifications(context.Context, string, string) (int64, error)
 	MarkInAppNotificationRead(context.Context, string, string, string, time.Time) (bool, error)
 	MarkAllInAppNotificationsRead(context.Context, string, string, time.Time) (int64, error)

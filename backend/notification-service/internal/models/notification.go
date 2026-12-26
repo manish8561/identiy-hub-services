@@ -76,3 +76,11 @@ type InAppListResponse struct {
 	Items       []InAppNotification `json:"items"`
 	UnreadCount int64               `json:"unreadCount"`
 }
+
+type InAppHistoryResponse struct {
+	Items       []InAppNotification `json:"items"`
+	Total       int64               `json:"total"`
+	Page        int                 `json:"page"`
+	Size        int                 `json:"size"`
+	UnreadCount int64               `json:"unreadCount"`
+}

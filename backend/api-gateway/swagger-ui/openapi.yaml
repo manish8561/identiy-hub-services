@@ -191,6 +191,47 @@ paths:
                 "401":
                     description: Authentication required
 
+    /api/notifications/in-app/history:
+        get:
+            tags:
+                - Notifications
+            summary: List paginated in-app notifications for the current user
+            security:
+                - cookieAuth: []
+            parameters:
+                - name: page
+                  in: query
+                  schema: { type: integer, minimum: 1, default: 1 }
+                - name: size
+                  in: query
+                  schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+            responses:
+                "200":
+                    description: Paginated in-app notifications and unread count
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    items:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                id: { type: string }
+                                                type: { type: string }
+                                                title: { type: string }
+                                                message: { type: string }
+                                                isRead: { type: boolean }
+                                                createdAt: { type: string, format: date-time }
+                                                readAt: { type: string, format: date-time }
+                                    total: { type: integer }
+                                    page: { type: integer }
+                                    size: { type: integer }
+                                    unreadCount: { type: integer }
+                "401":
+                    description: Authentication required
+
     /api/notifications/in-app/unread-count:
         get:
             tags:

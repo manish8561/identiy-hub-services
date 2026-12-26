@@ -63,6 +63,17 @@ func (h *NotificationHandler) InAppNotifications(c *gin.Context) {
 	c.JSON(http.StatusOK, response)
 }
 
+func (h *NotificationHandler) InAppNotificationHistory(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	size, _ := strconv.Atoi(c.DefaultQuery("size", "20"))
+	response, err := h.service.InAppNotificationHistory(c.Request.Context(), c.GetString(middleware.UserIDKey), page, size)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load in-app notification history"})
+		return
+	}
+	c.JSON(http.StatusOK, response)
+}
+
 func (h *NotificationHandler) UnreadInAppCount(c *gin.Context) {
 	count, err := h.service.UnreadInAppCount(c.Request.Context(), c.GetString(middleware.UserIDKey))
 	if err != nil {

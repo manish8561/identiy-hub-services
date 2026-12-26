@@ -50,6 +50,7 @@ Admin accounts must be provisioned through a trusted operational process; users 
   - `PUT /api/notifications/preferences` - Update it with `{"emailEnabled": true}`
   - `GET /api/notifications/history?page=1&size=20` - List the current user's delivery history
 - `GET /api/notifications/in-app?size=5` - List recent in-app notifications and unread count
+- `GET /api/notifications/in-app/history?page=1&size=20` - List all current-user in-app notifications with pagination, total, and unread count
 - `GET /api/notifications/in-app/unread-count` - Get the unread count
 - `PATCH /api/notifications/in-app/:id/read` - Mark one of the current user's notifications read
 - `PUT /api/notifications/in-app/read-all` - Mark all of the current user's notifications read
@@ -83,7 +84,7 @@ The user and notification consumers retry failed event processing up to five tim
 
 Registration stores its `user.created.v1` event alongside the new account in `auth_db.auth_users`. Auth-service periodically publishes pending events and clears the stored event only after Kafka acknowledges it, so a broker outage does not lose a successful registration's synchronization event. Publication is at-least-once; downstream consumers should continue to handle duplicate event IDs idempotently.
 
-Successful verification, password, profile/email, and admin role/status changes publish account notifications to `account.notifications.v1`. The frontend polls recent notifications and unread count every 30 seconds while signed in; it does not use SSE or WebSockets.
+Successful verification, password, profile/email, and admin role/status changes publish account notifications to `account.notifications.v1`. The frontend polls recent notifications and unread count every 30 seconds while signed in; the authenticated `/notifications` page loads the full in-app history in pages. It does not use SSE or WebSockets.
 
 ## Authentication
 

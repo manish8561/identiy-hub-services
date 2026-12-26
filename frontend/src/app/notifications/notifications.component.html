@@ -1,0 +1,92 @@
+<div class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+  <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-bold leading-tight text-gray-900">Notifications</h1>
+      <p class="mt-1 text-sm text-gray-600">
+        View updates for your account.
+        <span *ngIf="history"> {{ history.unreadCount }} unread</span>
+      </p>
+    </div>
+    <button
+      type="button"
+      (click)="markAllAsRead()"
+      [disabled]="!history || history.unreadCount === 0"
+      class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      Mark all as read
+    </button>
+  </header>
+
+  <p
+    *ngIf="errorMessage"
+    class="mb-4 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+    role="alert"
+  >
+    {{ errorMessage }}
+  </p>
+
+  <section class="overflow-hidden rounded-lg bg-white shadow" aria-label="Notification list">
+    <p *ngIf="loading" class="p-6 text-sm text-gray-600" role="status">
+      Loading notifications...
+    </p>
+    <p
+      *ngIf="!loading && history?.items?.length === 0"
+      class="p-8 text-center text-sm text-gray-600"
+    >
+      You have no notifications.
+    </p>
+    <ul *ngIf="!loading && history?.items?.length" class="divide-y divide-gray-100">
+      <li *ngFor="let notification of history?.items">
+        <button
+          type="button"
+          (click)="markAsRead(notification)"
+          [disabled]="notification.isRead"
+          class="flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-gray-50 disabled:cursor-default"
+          [class.bg-brand-light]="!notification.isRead"
+        >
+          <span
+            *ngIf="!notification.isRead"
+            class="mt-2 h-2 w-2 shrink-0 rounded-full bg-brand"
+            aria-label="Unread"
+          ></span>
+          <span class="min-w-0 flex-1">
+            <span class="block font-medium text-gray-900">{{ notification.title }}</span>
+            <span class="mt-1 block text-sm text-gray-600">{{ notification.message }}</span>
+            <span class="mt-2 block text-xs text-gray-400">
+              {{ notification.createdAt | date: "medium" }}
+            </span>
+          </span>
+          <span *ngIf="notification.isRead" class="shrink-0 text-xs text-gray-400">
+            Read
+          </span>
+        </button>
+      </li>
+    </ul>
+  </section>
+
+  <nav
+    *ngIf="history && history.total > history.size"
+    class="mt-5 flex items-center justify-between"
+    aria-label="Notification pages"
+  >
+    <button
+      type="button"
+      (click)="loadPage(history.page - 1)"
+      [disabled]="loading || history.page <= 1"
+      class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      Previous
+    </button>
+    <span class="text-sm text-gray-600">
+      Page {{ history.page }} of {{ pageCount }}
+    </span>
+    <button
+      type="button"
+      (click)="loadPage(history.page + 1)"
+      [disabled]="loading || history.page >= pageCount"
+      class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      Next
+    </button>
+  </nav>
+</div>

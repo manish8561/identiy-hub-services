@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -24,6 +26,47 @@ func newMemoryRepository() *memoryRepository {
 		records:   make(map[string]models.Record),
 		inApp:     make(map[string]models.InAppNotification),
 		userRoles: make(map[string]string),
+	}
+}
+
+func TestInAppNotificationHistoryPaginatesRecipientNotifications(t *testing.T) {
+	repository := newMemoryRepository()
+	repository.userRoles["admin-1"] = "admin"
+	for i := range 3 {
+		id := fmt.Sprintf("notification-%d", i+1)
+		repository.inApp[id] = models.InAppNotification{
+			ID: id, EventID: id, UserID: "admin-1", CreatedAt: time.Date(2026, 1, i+1, 0, 0, 0, 0, time.UTC),
+		}
+	}
+	repository.inApp["admin-broadcast"] = models.InAppNotification{
+		ID: "admin-broadcast", EventID: "admin-broadcast", AudienceRole: "admin",
+		CreatedAt: time.Date(2026, 1, 4, 0, 0, 0, 0, time.UTC),
+	}
+	repository.inApp["other-user"] = models.InAppNotification{
+		ID: "other-user", EventID: "other-user", UserID: "customer-1",
+		CreatedAt: time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC),
+	}
+
+	response, err := NewNotificationService(repository, nil).InAppNotificationHistory(
+		context.Background(), "admin-1", 2, 2,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Total != 4 || response.Page != 2 || response.Size != 2 || len(response.Items) != 2 {
+		t.Fatalf("unexpected paginated response: %+v", response)
+	}
+	if response.Items[0].ID != "notification-2" || response.Items[1].ID != "notification-1" {
+		t.Fatalf("unexpected page contents: %+v", response.Items)
+	}
+	firstPage, err := NewNotificationService(repository, nil).InAppNotificationHistory(
+		context.Background(), "admin-1", 1, 2,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstPage.Items[0].ID != "admin-broadcast" || firstPage.Items[1].ID != "notification-3" {
+		t.Fatalf("admin page omitted role-targeted notification: %+v", firstPage.Items)
 	}
 }
 
@@ -90,14 +133,28 @@ func (r *memoryRepository) CreateInAppNotification(_ context.Context, notificati
 	return true, nil
 }
 
-func (r *memoryRepository) ListInAppNotifications(_ context.Context, userID, role string, size int) ([]models.InAppNotification, error) {
+func (r *memoryRepository) ListInAppNotifications(ctx context.Context, userID, role string, size int) ([]models.InAppNotification, error) {
+	items, _, err := r.ListInAppNotificationHistory(ctx, userID, role, 1, size)
+	return items, err
+}
+
+func (r *memoryRepository) ListInAppNotificationHistory(_ context.Context, userID, role string, page, size int) ([]models.InAppNotification, int64, error) {
 	items := make([]models.InAppNotification, 0)
 	for _, item := range r.inApp {
-		if (item.UserID == userID || role == "admin" && item.AudienceRole == "admin") && len(items) < size {
+		if item.UserID == userID || role == "admin" && item.AudienceRole == "admin" {
 			items = append(items, item)
 		}
 	}
-	return items, nil
+	sort.Slice(items, func(i, j int) bool {
+		return items[i].CreatedAt.After(items[j].CreatedAt)
+	})
+	total := int64(len(items))
+	if len(items) == 0 || page-1 > (len(items)-1)/size {
+		return []models.InAppNotification{}, total, nil
+	}
+	start := (page - 1) * size
+	end := min(start+size, len(items))
+	return items[start:end], total, nil
 }
 
 func (r *memoryRepository) CountUnreadInAppNotifications(_ context.Context, userID, role string) (int64, error) {
@@ -347,6 +404,13 @@ func TestHistoryNormalizesPagination(t *testing.T) {
 	}
 	if response.Page != 1 || response.Size != 20 {
 		t.Fatalf("expected page 1 size 20, got page %d size %d", response.Page, response.Size)
+	}
+	inAppResponse, err := service.InAppNotificationHistory(context.Background(), "user-1", 0, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inAppResponse.Page != 1 || inAppResponse.Size != 20 {
+		t.Fatalf("expected in-app page 1 size 20, got page %d size %d", inAppResponse.Page, inAppResponse.Size)
 	}
 }
 

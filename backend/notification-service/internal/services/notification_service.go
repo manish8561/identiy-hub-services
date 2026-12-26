@@ -69,6 +69,30 @@ func (s *NotificationService) InAppNotifications(ctx context.Context, userID str
 	return &models.InAppListResponse{Items: items, UnreadCount: unreadCount}, nil
 }
 
+func (s *NotificationService) InAppNotificationHistory(ctx context.Context, userID string, page, size int) (*models.InAppHistoryResponse, error) {
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 || size > 100 {
+		size = 20
+	}
+	role, err := s.repository.GetUserRole(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("load notification recipient role: %w", err)
+	}
+	items, total, err := s.repository.ListInAppNotificationHistory(ctx, userID, role, page, size)
+	if err != nil {
+		return nil, err
+	}
+	unreadCount, err := s.repository.CountUnreadInAppNotifications(ctx, userID, role)
+	if err != nil {
+		return nil, err
+	}
+	return &models.InAppHistoryResponse{
+		Items: items, Total: total, Page: page, Size: size, UnreadCount: unreadCount,
+	}, nil
+}
+
 func (s *NotificationService) UnreadInAppCount(ctx context.Context, userID string) (int64, error) {
 	role, err := s.repository.GetUserRole(ctx, userID)
 	if err != nil {

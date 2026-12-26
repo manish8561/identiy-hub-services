@@ -137,7 +137,8 @@ func (r *MongoRepository) CreateInAppNotification(ctx context.Context, notificat
 }
 
 func (r *MongoRepository) ListInAppNotifications(ctx context.Context, userID, role string, size int) ([]models.InAppNotification, error) {
-	cursor, err := r.inApp.Find(ctx, inAppAudienceFilter(userID, role), options.Find().
+	filter := inAppAudienceFilter(userID, role)
+	cursor, err := r.inApp.Find(ctx, filter, options.Find().
 		SetSort(bson.D{{Key: "createdAt", Value: -1}}).
 		SetLimit(int64(size)))
 	if err != nil {
@@ -149,6 +150,30 @@ func (r *MongoRepository) ListInAppNotifications(ctx context.Context, userID, ro
 		return nil, err
 	}
 	return items, nil
+}
+
+func (r *MongoRepository) ListInAppNotificationHistory(ctx context.Context, userID, role string, page, size int) ([]models.InAppNotification, int64, error) {
+	filter := inAppAudienceFilter(userID, role)
+	total, err := r.inApp.CountDocuments(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	if total == 0 || int64(page-1) > (total-1)/int64(size) {
+		return []models.InAppNotification{}, total, nil
+	}
+	cursor, err := r.inApp.Find(ctx, filter, options.Find().
+		SetSort(bson.D{{Key: "createdAt", Value: -1}}).
+		SetSkip(int64((page-1)*size)).
+		SetLimit(int64(size)))
+	if err != nil {
+		return nil, 0, err
+	}
+	defer cursor.Close(ctx)
+	items := make([]models.InAppNotification, 0)
+	if err := cursor.All(ctx, &items); err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
 }
 
 func (r *MongoRepository) CountUnreadInAppNotifications(ctx context.Context, userID, role string) (int64, error) {

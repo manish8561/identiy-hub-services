@@ -41,6 +41,14 @@ export interface InAppNotificationList {
   unreadCount: number;
 }
 
+export interface InAppNotificationHistory {
+  items: InAppNotification[];
+  total: number;
+  page: number;
+  size: number;
+  unreadCount: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
   private readonly apiUrl = `${environment.apiUrl}/notifications`;
@@ -75,6 +83,19 @@ export class NotificationService {
       ...this.httpOptions,
       params: { size: size.toString() },
     });
+  }
+
+  getInAppNotificationHistory(
+    page = 1,
+    size = 20,
+  ): Observable<InAppNotificationHistory> {
+    return this.http.get<InAppNotificationHistory>(
+      `${this.apiUrl}/in-app/history`,
+      {
+        ...this.httpOptions,
+        params: { page: page.toString(), size: size.toString() },
+      },
+    );
   }
 
   getUnreadCount(): Observable<{ unreadCount: number }> {

@@ -41,6 +41,7 @@ func New(handler *handlers.NotificationHandler, secret string, origins []string,
 	api.PUT("/preferences", handler.UpdatePreference)
 	api.GET("/history", handler.History)
 	api.GET("/in-app", handler.InAppNotifications)
+	api.GET("/in-app/history", handler.InAppNotificationHistory)
 	api.GET("/in-app/unread-count", handler.UnreadInAppCount)
 	api.PATCH("/in-app/:id/read", handler.MarkInAppRead)
 	api.PUT("/in-app/read-all", handler.MarkAllInAppRead)
