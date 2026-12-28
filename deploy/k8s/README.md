@@ -73,6 +73,31 @@ kubectl -n identity-hub get pods,services,ingress
 
 The collector currently uses the `debug` exporter, matching the local Compose setup; traces are written to collector logs rather than a persistent tracing backend. Replace that exporter configuration before relying on production trace storage.
 
+## Environment overlays
+
+Use the overlays when the deployment is run in Kubernetes:
+
+| Environment | Namespace | Ingress host | Default replicas |
+| --- | --- | --- | --- |
+| `dev` | `identity-hub-dev` | `dev.identity.example.com` | 1 |
+| `test` | `identity-hub-test` | `test.identity.example.com` | 2 |
+| `prod` | `identity-hub-prod` | `identity.example.com` | 3 |
+
+Render or apply an environment:
+
+```sh
+kubectl kustomize deploy/k8s/overlays/dev
+kubectl apply -k deploy/k8s/overlays/dev
+
+kubectl kustomize deploy/k8s/overlays/test
+kubectl apply -k deploy/k8s/overlays/test
+
+kubectl kustomize deploy/k8s/overlays/prod
+kubectl apply -k deploy/k8s/overlays/prod
+```
+
+The overlays change the namespace, application replicas, image tags, CORS/frontend values, ingress hosts, and TLS Secret names. Update the example image registry and tags in `deploy/k8s/base/*.yaml` or replace the image tags in the overlay `kustomization.yaml` files for your CI/CD system. Create `identity-hub-secrets` and `identity-hub-tls` in each target namespace before applying.
+
 ## Local development
 
 No Kubernetes cluster is needed for local development:

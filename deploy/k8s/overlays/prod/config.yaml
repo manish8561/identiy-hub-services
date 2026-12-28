@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: identity-hub-config
+data:
+  ALLOWED_ORIGINS: "https://identity.example.com"
+  FRONTEND_URL: "https://identity.example.com"
+  COOKIE_SECURE: "true"
+  COOKIE_SAME_SITE: "None"
+  LOG_LEVEL: "2"
+  GIN_MODE: "release"
